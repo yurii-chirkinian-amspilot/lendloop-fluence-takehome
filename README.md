@@ -11,11 +11,15 @@ Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex 
 ```bash
 npm ci
 cp .env.example .env.local
+npx convex init
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <issuer>
 npx convex dev
 npm run dev
 ```
 
-Configure Clerk to issue the Convex JWT template and set its issuer in `CLERK_JWT_ISSUER_DOMAIN`. `npx convex dev` configures the local Convex deployment and regenerates `convex/_generated/**`. Keep actual Clerk, Convex, and automation values only in ignored environment files or service configuration; `.env.example` contains placeholders.
+Configure Clerk to issue the Convex JWT template, then replace `<issuer>` with that template's issuer URL. `npx convex init` selects or creates the development deployment before the `convex env set` command writes the issuer to that selected Convex backend environment. A `CLERK_JWT_ISSUER_DOMAIN` value in `.env.local` or the invoking shell does **not** set the backend environment value required while Convex prepares `auth.config.ts`. `.env.local` instead holds local Next.js values and Convex CLI deployment selection; keep it ignored. `npx convex dev` regenerates `convex/_generated/**` and pushes the functions after the backend value is set.
+
+Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration; `.env.example` contains placeholders.
 
 The Phase 3 authenticated dashboard shell must call the no-argument `profiles.ensureCurrent` mutation after Clerk authentication and wait for it before protected queries. No profile subject, role, trusted flag, tool owner, status, or availability value comes from browser authority.
 
