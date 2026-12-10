@@ -4,14 +4,15 @@
 
 **BLOCKED — not final acceptance.**
 
-The locally executable application, Convex backend, signed HTTP boundaries, and imported n8n workflows pass independent Reviewer and QA gates through `db25e208b5aa61005a1895d868d6bdad8725d93b`. The full Phase 5 gate remains blocked because genuine Clerk-backed browser evidence could not run without provider credentials and a browser runtime.
+The locally executable application, Convex backend, signed HTTP boundaries, and imported n8n workflows pass independent Reviewer and QA gates, with the complete credential-free suite reproduced from an anonymous HTTPS clone of tested publication SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`. The full Phase 5 gate remains blocked because genuine Clerk-backed browser evidence could not run without provider credentials and a browser runtime.
 
 Additional limits:
 
 - hosted Convex-to-real-n8n: **NOT RUN**;
 - interactive account-backed Convex initialization: **NOT RUN**;
 - staging/production deployment: **NOT DEPLOYED**;
-- public final-candidate publication/default-branch match: **PENDING LEAD**;
+- tested publication SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`: **PASS** for public visibility, default-branch match, anonymous clone, and credential-free verification;
+- documentation-only closeout head after this report: **LEAD POST-PUSH SHA CHECK REQUIRED**;
 - `no-mistakes`: **NOT AVAILABLE**.
 
 Local Docker workflow evidence uses real imported n8n 3.5.6 against `n8n/tests/mock-convex.mjs`; it is not live hosted integration evidence.
@@ -25,7 +26,7 @@ Local Docker workflow evidence uses real imported n8n 3.5.6 against `n8n/tests/m
 | Hosted end-to-end automation | **NOT RUN** | Hosted Convex calling a reachable real n8n and receiving signed write-backs |
 | Account-backed setup | **NOT RUN** | Normal interactive `npx convex init`; anonymous clean-archive setup passed only for reproducibility |
 | Production operations | **NOT DEPLOYED / NOT CONFIGURED** | TLS topology, secret managers/rotation, monitoring, backups/restore, retention approval, incident exercise |
-| Public handover | **PENDING PUBLICATION** | Push integrated final candidate to public `main`, anonymous clone, and default-branch SHA verification |
+| Public handover | **PASS AT TESTED SHA; CLOSEOUT SHA CHECK REQUIRED** | Public `origin/main` and anonymous HTTPS clone matched `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`; this newer documentation-only closeout head still needs a Lead post-push identity check |
 
 ## Master final checklist
 
@@ -60,6 +61,7 @@ Local Docker workflow evidence uses real imported n8n 3.5.6 against `n8n/tests/m
 | Convex native preparation | Nine indexes; generated files 5/5 byte-identical in clean anonymous archive |
 | n8n runtime | 3.5.6, pinned image digest `sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03` |
 | Fresh integration | Two workflows imported/published; 19 validly signed requests; effects: two borrow, one reminder; visible terminal errors; cleanup zero |
+| Tested public handover | GitHub HTTP 200; public `origin/main` and anonymous HTTPS clone both at `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`; clone verification passed |
 
 The exact detailed results and caveats are append-only in [`docs/qa-test-report.md`](qa-test-report.md#phase-5-final-qa). Reviewer closure is in [`docs/reviews/phase5-final-rereview.md`](reviews/phase5-final-rereview.md).
 
@@ -89,16 +91,22 @@ To upgrade `N8N-B-03` from bounded executable evidence to hosted evidence:
 
 This was not run during the take-home.
 
-## Publication and clone verification pending
+## Publication and anonymous clone evidence
 
 Repository: <https://github.com/yurii-chirkinian-amspilot/lendloop-fluence-takehome>
 
-At final QA, the repository was public, but default branch `main` pointed to `8ac5fc1b705e9789e24f835f4cb2b4c385049294`, not the final candidate. The Lead must:
+The Lead completed publication verification against exact tested SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`:
 
-1. integrate this documentation commit with final QA history;
-2. push the intended immutable commit to public `main` through the normal reviewed publication process;
-3. anonymously verify repository visibility and exact `refs/heads/main` SHA;
-4. clone into a new directory and run the documented credential-free commands;
-5. record results in the append-only audit and update `DEL-14` only after the SHA matches.
+- the GitHub repository page returned HTTP 200;
+- public `origin/main` and a separate anonymous HTTPS clone both resolved to that exact SHA;
+- `npm ci`, lint, strict typecheck, 35 tests, production build, and high-severity audit passed in the clone;
+- n8n static, exact-freshness, version, Compose, and full fresh import/publish/integration checks passed;
+- anonymous Convex initialization, three backend environment writes, and `dev --once` prepared nine indexes and reproduced all five generated files;
+- `AGENTS.md` remained byte-identical and `CLAUDE.md` remained absent;
+- the worktree and generated resources, services, networks, volumes, listeners, and scratch output ended clean.
 
-Do not mark the full product PASS unless the external browser prerequisites are genuinely supplied and executed. Publication alone does not clear the Phase 5 browser block.
+This evidence closes `DEL-14` for the exact published/tested commit. It does not supply live Clerk/browser evidence, hosted Convex-to-real-n8n execution, account-backed Convex initialization, or production deployment.
+
+The publication-closeout documentation commit containing this report is necessarily newer than `9bbc021` and has **not** been represented as clone-tested. After pushing the closeout commit, the Lead must verify that public `refs/heads/main` and a new anonymous HTTPS clone both resolve to the resulting closeout SHA.
+
+Do not mark the full product PASS unless the external browser prerequisites are genuinely supplied and executed. Publication alone does not clear the 23 live-browser rows.

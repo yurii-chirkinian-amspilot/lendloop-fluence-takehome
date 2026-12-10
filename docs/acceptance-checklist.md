@@ -4,7 +4,7 @@
 
 This matrix maps every requirement in `docs/master-brief.md`, section 1, to planned implementation and evidence. `PLANNED` means the contract covers the requirement but implementation evidence is not complete. `PASS` requires the full evidence named in the row. `BLOCKED: LIVE CLERK/BROWSER` means executable backend or source evidence may pass, but the row still requires provider-backed browser execution that could not run without external development credentials and a browser runtime.
 
-A reviewer may change an item to `PASS` only with a committed artifact and reproducible command, test output, trace, screenshot, import result, or public repository check. Browser-dependent rows remain blocked until real browser evidence exists. JSON parsing is not n8n import or execution evidence. A failure is `ISSUES`; a missing external prerequisite is `BLOCKED`, not PASS. A bounded `PASS` names the exact unexecuted external path in the status itself. `PENDING: PUBLICATION` means local/public visibility evidence exists but the integrated candidate is not yet the public default-branch commit.
+A reviewer may change an item to `PASS` only with a committed artifact and reproducible command, test output, trace, screenshot, import result, or public repository check. Browser-dependent rows remain blocked until real browser evidence exists. JSON parsing is not n8n import or execution evidence. A failure is `ISSUES`; a missing external prerequisite is `BLOCKED`, not PASS. A bounded `PASS` names the exact unexecuted external path in the status itself. Publication evidence applies to the exact tested SHA it names; a later documentation-only closeout head requires its own post-push SHA check.
 
 ## Stack and public experience
 
@@ -119,7 +119,7 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | DEL-11 | README lists verification commands | `README.md` | Commands run in clean checkout with recorded exit codes | PASS |
 | DEL-12 | Production changes are documented | `docs/production-notes.md` | Required topics review, including secret split/rotation and replay defense | PASS |
 | DEL-13 | Multi-agent process, decisions, factual skills, and evidence are documented | `docs/agent-process.md`, `.audit/lendloop-decisions.tsv` | Artifact review against commits and command evidence | PASS |
-| DEL-14 | Working public GitHub repository exists only for this take-home | Public repository URL and Git remote | Anonymous URL access, default-branch commit match, and visibility check | PENDING: PUBLICATION |
+| DEL-14 | Working public GitHub repository exists only for this take-home | [Public repository](https://github.com/yurii-chirkinian-amspilot/lendloop-fluence-takehome), [decision log](../.audit/lendloop-decisions.tsv), [final report](final-report.md#publication-and-anonymous-clone-evidence) | GitHub HTTP 200; public `origin/main` and anonymous HTTPS clone both matched tested SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa` | PASS |
 | DEL-15 | No client repository, code, data, token, or screenshot is used | Git history and tracked files | Provenance review and secret/content scans | PASS |
 
 ## Final verification set
