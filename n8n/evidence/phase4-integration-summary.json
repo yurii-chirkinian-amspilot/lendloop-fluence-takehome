@@ -1,0 +1,165 @@
+{
+  "runDateUtc": "2026-12-10",
+  "contract": {
+    "reapprovalBase": "5425adc77646cd9bedac476776fdc73c1504e6b4",
+    "sha256": "23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6",
+    "contentEncodingRule": "Content-Encoding must be absent in both directions"
+  },
+  "n8n": {
+    "version": "3.5.6",
+    "imageDigest": "sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03",
+    "freshVolumeImport": "PASS",
+    "workflowsImported": 2,
+    "workflowsPublished": 2
+  },
+  "deterministicFreshnessBoundary": {
+    "workflowPath": "n8n/workflows/borrow-request-notification.json",
+    "nodeName": "Verify Raw Event and Sign Write-back",
+    "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
+    "controlledVerifierClock": true,
+    "cases": [
+      {
+        "name": "past-exact-300",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689300,
+        "receiverObservedDeltaSeconds": 300,
+        "expected": "accepted",
+        "result": "accepted",
+        "rejectionCode": null,
+        "downstreamEffects": 1,
+        "rawBodyBytes": 305,
+        "rawBodySha256": "860b224ee80503aa702e67a0f1c84795a6cfb52131b29f1e0c934d7d5d26553f"
+      },
+      {
+        "name": "future-exact-300",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689900,
+        "receiverObservedDeltaSeconds": -300,
+        "expected": "accepted",
+        "result": "accepted",
+        "rejectionCode": null,
+        "downstreamEffects": 1,
+        "rawBodyBytes": 309,
+        "rawBodySha256": "751cde8cf79d7a3b8549be69bb4ea7fa7bb103ca2020369b11a5638857c6a5c6"
+      },
+      {
+        "name": "past-exact-301",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689299,
+        "receiverObservedDeltaSeconds": 301,
+        "expected": "rejected",
+        "result": "rejected",
+        "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+        "downstreamEffects": 0,
+        "rawBodyBytes": 305,
+        "rawBodySha256": "9d889292d0a4d83ff7955001982c4ad2445361a3930c9ee16b1e7190ab2e5a84"
+      },
+      {
+        "name": "future-exact-301",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689901,
+        "receiverObservedDeltaSeconds": -301,
+        "expected": "rejected",
+        "result": "rejected",
+        "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+        "downstreamEffects": 0,
+        "rawBodyBytes": 309,
+        "rawBodySha256": "13de2bfecf6bb8799fe1f32adf45c9a23de928651abc16e5854f65b759bf202d"
+      }
+    ]
+  },
+  "dockerBorrowCases": {
+    "positive": 200,
+    "duplicate": 200,
+    "badSignature": 500,
+    "pastBeyondWindow": {
+      "status": 500,
+      "senderTimestampOffsetSeconds": -3600,
+      "receiverObservedOffsetClaimed": false
+    },
+    "futureBeyondWindow": {
+      "status": 500,
+      "senderTimestampOffsetSeconds": 3600,
+      "receiverObservedOffsetClaimed": false
+    },
+    "unsigned": 500,
+    "malformedJson": 422,
+    "badType": 500,
+    "extraPayloadField": 500,
+    "wrongPath": 404,
+    "queryString": 500,
+    "nonExactContentType": 500,
+    "retryThenSuccess": 200,
+    "terminalNon2xx": 500,
+    "unintendedPastEffectCount": 0,
+    "unintendedFutureEffectCount": 0,
+    "expectedEffectIds": [
+      "borrow-notification:borrow-event:loan-fixture-1:pending",
+      "borrow-notification:borrow-event:loan-retry-twice:pending"
+    ],
+    "outboundWritebackAttempts": 8
+  },
+  "dailyCases": {
+    "successExit": 0,
+    "duplicateExit": 0,
+    "terminalFailureExit": 1,
+    "terminalStatus": "error",
+    "scanFirstRunAttempts": 2,
+    "reminderFirstRunAttempts": 3,
+    "terminalReminderAttempts": 3,
+    "reminderEffects": [
+      "overdue-reminder:loan-overdue-1:2026-12-10"
+    ]
+  },
+  "visibility": {
+    "dailyExecutionRows": {
+      "success": 2,
+      "error": 1
+    },
+    "webhookTerminalFailureInN8nLogs": true,
+    "rawCliOutputRetained": false,
+    "generatedSecretFound": false,
+    "generatedSignatureFound": false
+  },
+  "cleanup": {
+    "composeContainers": 0,
+    "composeVolumes": 0,
+    "composeNetworks": 0,
+    "mockListeners": 0,
+    "activeEnvFiles": 0,
+    "sensitiveCliOutputs": 0
+  },
+  "rawCaptures": [
+    {
+      "path": "n8n/evidence/raw/borrow-positive.json",
+      "bytes": 289,
+      "sha256": "78b13f62c0f29bb3958e628f875a6e557fd14476e5044f5f9e4618174db859e6"
+    },
+    {
+      "path": "n8n/evidence/raw/borrow-malformed.json",
+      "bytes": 11,
+      "sha256": "dcf58d6c8a2d9f3fff0ffea121b5c562ce793941122f801eb031a3d7d82f7ef7"
+    },
+    {
+      "path": "n8n/evidence/raw/overdue-scan.json",
+      "bytes": 117,
+      "sha256": "2d35b1df4aec47e6176e0e3c82108a143a2eaacb0b32ab10cb53d3c202d2fc5b"
+    },
+    {
+      "path": "n8n/evidence/raw/overdue-reminder.json",
+      "bytes": 193,
+      "sha256": "203b8ca9224932cfc2bb26806c33b9f203e7f35226dff4bf98900438b911b2a3"
+    },
+    {
+      "path": "n8n/evidence/raw/borrow-writeback.json",
+      "bytes": 209,
+      "sha256": "4f3506587b6be4c4866b36e03061916fcf0e6ac3377a0297f61c9ba341f586be"
+    }
+  ],
+  "claims": {
+    "liveConvex": false,
+    "liveClerk": false,
+    "productionDeployment": false,
+    "executionTarget": "test-only mock Convex HTTP boundary"
+  }
+}

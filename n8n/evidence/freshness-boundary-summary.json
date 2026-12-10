@@ -1,0 +1,56 @@
+{
+  "workflowPath": "n8n/workflows/borrow-request-notification.json",
+  "nodeName": "Verify Raw Event and Sign Write-back",
+  "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
+  "controlledVerifierClock": true,
+  "cases": [
+    {
+      "name": "past-exact-300",
+      "receiverNowUnixSeconds": 1735689600,
+      "senderTimestampUnixSeconds": 1735689300,
+      "receiverObservedDeltaSeconds": 300,
+      "expected": "accepted",
+      "result": "accepted",
+      "rejectionCode": null,
+      "downstreamEffects": 1,
+      "rawBodyBytes": 305,
+      "rawBodySha256": "860b224ee80503aa702e67a0f1c84795a6cfb52131b29f1e0c934d7d5d26553f"
+    },
+    {
+      "name": "future-exact-300",
+      "receiverNowUnixSeconds": 1735689600,
+      "senderTimestampUnixSeconds": 1735689900,
+      "receiverObservedDeltaSeconds": -300,
+      "expected": "accepted",
+      "result": "accepted",
+      "rejectionCode": null,
+      "downstreamEffects": 1,
+      "rawBodyBytes": 309,
+      "rawBodySha256": "751cde8cf79d7a3b8549be69bb4ea7fa7bb103ca2020369b11a5638857c6a5c6"
+    },
+    {
+      "name": "past-exact-301",
+      "receiverNowUnixSeconds": 1735689600,
+      "senderTimestampUnixSeconds": 1735689299,
+      "receiverObservedDeltaSeconds": 301,
+      "expected": "rejected",
+      "result": "rejected",
+      "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+      "downstreamEffects": 0,
+      "rawBodyBytes": 305,
+      "rawBodySha256": "9d889292d0a4d83ff7955001982c4ad2445361a3930c9ee16b1e7190ab2e5a84"
+    },
+    {
+      "name": "future-exact-301",
+      "receiverNowUnixSeconds": 1735689600,
+      "senderTimestampUnixSeconds": 1735689901,
+      "receiverObservedDeltaSeconds": -301,
+      "expected": "rejected",
+      "result": "rejected",
+      "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+      "downstreamEffects": 0,
+      "rawBodyBytes": 309,
+      "rawBodySha256": "13de2bfecf6bb8799fe1f32adf45c9a23de928651abc16e5854f65b759bf202d"
+    }
+  ]
+}

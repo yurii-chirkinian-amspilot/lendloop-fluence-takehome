@@ -1,0 +1,259 @@
+{
+  "name": "LendLoop - Daily Overdue Reminder",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 * * *"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -680,
+        -100
+      ],
+      "id": "7603716d-8f32-46f0-acef-34b89f9c475c",
+      "name": "Daily at 00:00 UTC"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -680,
+        100
+      ],
+      "id": "24f0778c-ebd8-4115-be2f-a102fa62d196",
+      "name": "Manual Test Trigger"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_SCAN_FAILED:${code}`); };\nconst secret = $env.AUTOMATION_SHARED_SECRET;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst reminderDate = new Date().toISOString().slice(0, 10);\nconst timestamp = Math.floor(Date.now() / 1000);\nconst eventId = `overdue-scan:${reminderDate}`;\nconst path = '/automation/overdue-loans';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.scan.request', payload: {} };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn [{ json: { body: rawBody, headers: { 'X-LendLoop-Timestamp': String(timestamp), 'X-LendLoop-Event-Id': eventId, 'X-LendLoop-Signature': signature } } }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -220,
+        0
+      ],
+      "id": "a2c02c4b-1bf2-4ceb-9d10-e06b41b6bab5",
+      "name": "Sign Exact Overdue Scan"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_AUTOMATION_BASE_URL + '/automation/overdue-loans' }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.headers['X-LendLoop-Timestamp'] }}"
+            },
+            {
+              "name": "X-LendLoop-Event-Id",
+              "value": "={{ $json.headers['X-LendLoop-Event-Id'] }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.headers['X-LendLoop-Signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        40,
+        0
+      ],
+      "id": "d479ef04-9f52-47d1-a46b-b056e3e2a240",
+      "name": "Get Overdue Loans",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "stopWorkflow"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const fail = (code) => { throw new Error(`LENDLOOP_SCAN_FAILED:${code}`); };\nconst hasExactKeys = (value, keys) => {\n  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;\n  const actual = Object.keys(value).sort();\n  const expected = [...keys].sort();\n  return actual.length === expected.length && actual.every((key, index) => key === expected[index]);\n};\nconst isNonEmptyString = (value) => typeof value === 'string' && value.length > 0;\nconst isUtcDate = (value) => {\n  if (typeof value !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;\n  const parsed = new Date(`${value}T00:00:00.000Z`);\n  return !Number.isNaN(parsed.valueOf()) && parsed.toISOString().slice(0, 10) === value;\n};\nconst response = $input.first().json;\nif (!hasExactKeys(response, ['loans']) || !Array.isArray(response.loans)) fail('INVALID_RESPONSE');\nconst reminderDate = new Date().toISOString().slice(0, 10);\nreturn response.loans.map((loan) => {\n  if (!hasExactKeys(loan, ['loanId', 'recipientProfileId', 'toolName', 'endDate'])) fail('INVALID_RESPONSE');\n  if (!isNonEmptyString(loan.loanId) || !isNonEmptyString(loan.recipientProfileId) || !isNonEmptyString(loan.toolName) || !isUtcDate(loan.endDate)) fail('INVALID_RESPONSE');\n  return { json: { loanId: loan.loanId, reminderDate } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        300,
+        0
+      ],
+      "id": "75ce908f-e626-45d8-a69e-eafc075175da",
+      "name": "Validate Minimal Loan Projection"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "language": "javaScript",
+        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_REMINDER_FAILED:${code}`); };\nconst input = $json;\nif (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).sort().join(',') !== 'loanId,reminderDate') fail('INVALID_INPUT');\nif (typeof input.loanId !== 'string' || input.loanId.length === 0 || typeof input.reminderDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.reminderDate)) fail('INVALID_INPUT');\nif (input.reminderDate !== new Date().toISOString().slice(0, 10)) fail('INVALID_INPUT');\nconst secret = $env.AUTOMATION_SHARED_SECRET;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst eventId = `overdue-reminder:${input.loanId}:${input.reminderDate}`; \nif (!/^[\\x20-\\x7e]{1,200}$/.test(eventId)) fail('INVALID_INPUT');\nconst timestamp = Math.floor(Date.now() / 1000);\nconst path = '/automation/overdue-reminders';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.reminder.persist', payload: { loanId: input.loanId, reminderDate: input.reminderDate } };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn { json: { body: rawBody, headers: { 'X-LendLoop-Timestamp': String(timestamp), 'X-LendLoop-Event-Id': eventId, 'X-LendLoop-Signature': signature } } };"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        0
+      ],
+      "id": "74d65ae1-aa59-497c-b6ed-9de59037e7a0",
+      "name": "Sign Stable Reminder Write-back"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.CONVEX_AUTOMATION_BASE_URL + '/automation/overdue-reminders' }}",
+        "sendHeaders": true,
+        "specifyHeaders": "keypair",
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-LendLoop-Timestamp",
+              "value": "={{ $json.headers['X-LendLoop-Timestamp'] }}"
+            },
+            {
+              "name": "X-LendLoop-Event-Id",
+              "value": "={{ $json.headers['X-LendLoop-Event-Id'] }}"
+            },
+            {
+              "name": "X-LendLoop-Signature",
+              "value": "={{ $json.headers['X-LendLoop-Signature'] }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1040,
+        0
+      ],
+      "id": "9bfd0c30-abce-4c62-8cb3-48aa89a3c5e9",
+      "name": "Persist Overdue Reminder",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 1000,
+      "onError": "stopWorkflow"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Daily at 00:00 UTC": {
+      "main": [
+        [
+          {
+            "node": "Sign Exact Overdue Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Manual Test Trigger": {
+      "main": [
+        [
+          {
+            "node": "Sign Exact Overdue Scan",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Exact Overdue Scan": {
+      "main": [
+        [
+          {
+            "node": "Get Overdue Loans",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Overdue Loans": {
+      "main": [
+        [
+          {
+            "node": "Validate Minimal Loan Projection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Minimal Loan Projection": {
+      "main": [
+        [
+          {
+            "node": "Sign Stable Reminder Write-back",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sign Stable Reminder Write-back": {
+      "main": [
+        [
+          {
+            "node": "Persist Overdue Reminder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "UTC",
+    "saveDataErrorExecution": "none",
+    "saveDataSuccessExecution": "none",
+    "saveManualExecutions": false,
+    "saveExecutionProgress": false,
+    "executionTimeout": 60
+  },
+  "versionId": "bb068fed-5556-4a25-be9d-d98c4ea10cf7",
+  "id": "5a34d8bf-3eb9-461a-ac34-9d04fca7caf0",
+  "tags": []
+}
