@@ -1,0 +1,61 @@
+:root {
+  color-scheme: light;
+  font-family: Arial, sans-serif;
+  color: #17211b;
+  background: #f5f7f4;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: #17633a; }
+button, input, select, textarea { font: inherit; }
+button, .button-link {
+  border: 0;
+  border-radius: 0.45rem;
+  background: #17633a;
+  color: white;
+  cursor: pointer;
+  display: inline-block;
+  padding: 0.6rem 0.85rem;
+  text-decoration: none;
+}
+button.secondary { background: #526057; }
+button.danger { background: #9d2f2f; }
+button:disabled { cursor: not-allowed; opacity: 0.55; }
+
+.public-header, .app-header {
+  align-items: center;
+  background: white;
+  border-bottom: 1px solid #dce3dd;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+  padding: 1rem max(1rem, calc((100vw - 72rem) / 2));
+}
+.brand { color: #123b25; font-size: 1.35rem; font-weight: 700; text-decoration: none; }
+nav { display: flex; flex-wrap: wrap; gap: 0.8rem; }
+.page-shell { margin: 0 auto; max-width: 72rem; padding: 1.25rem; }
+.hero { padding: 3rem 1.25rem 1.5rem; text-align: center; }
+.hero h1 { font-size: clamp(2.2rem, 8vw, 4rem); margin: 0; }
+.hero p { font-size: 1.15rem; }
+.grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.card { background: white; border: 1px solid #dce3dd; border-radius: 0.7rem; padding: 1rem; }
+.card h2, .card h3 { margin-top: 0; }
+.stack { display: grid; gap: 0.8rem; }
+.actions { display: flex; flex-wrap: wrap; gap: 0.55rem; }
+label { display: grid; gap: 0.3rem; font-weight: 600; }
+input, select, textarea { border: 1px solid #aebbb2; border-radius: 0.4rem; padding: 0.55rem; width: 100%; }
+textarea { min-height: 5rem; resize: vertical; }
+.notice, .error, .success { border-radius: 0.45rem; padding: 0.75rem; }
+.notice { background: #e9f0eb; }
+.error { background: #fde8e8; color: #7f1d1d; }
+.success { background: #e4f5e9; color: #14532d; }
+.status { font-weight: 700; text-transform: capitalize; }
+.muted { color: #59645d; }
+.filter { margin-bottom: 1rem; max-width: 20rem; }
+
+@media (max-width: 760px) {
+  .app-header { align-items: flex-start; flex-direction: column; }
+  nav { flex-direction: column; }
+  .hero { padding-top: 2rem; }
+}
