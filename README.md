@@ -51,11 +51,29 @@ Configure Clerk's Convex JWT template, then set backend-only values on the deplo
 npx convex env set CLERK_JWT_ISSUER_DOMAIN <your-convex-jwt-template-issuer>
 npx convex env set AUTOMATION_SHARED_SECRET <long-random-local-secret>
 npx convex env set N8N_WEBHOOK_BASE_URL <n8n-base-url>
+```
+
+After initialization and all three backend environment commands succeed, open two terminals at the repository root in this order:
+
+**Terminal A — persistent Convex watcher**
+
+```bash
 npx convex dev
+```
+
+Wait for its initial backend preparation to succeed, then leave it running. `npx convex dev` is a persistent watcher and does not normally return to the shell.
+
+**Terminal B — Next.js development server**
+
+Only after Terminal A has initialized the backend, open Terminal B and run:
+
+```bash
 npm run dev
 ```
 
-The normal account-backed `npx convex init` path above is the intended interactive workflow; automated repository evidence does not claim an account-backed prompt was executed. The reproducible credential-free push/codegen path uses an anonymous disposable local deployment instead:
+Do not place `npm run dev` after `npx convex dev` in the same shell; the watcher in Terminal A must remain running while Next.js runs in Terminal B.
+
+The normal account-backed `npx convex init` path above is the intended interactive workflow, but account-backed initialization remains **NOT RUN** in repository evidence. The reproducible credential-free push/codegen path is a separate one-shot flow using an anonymous disposable local deployment:
 
 ```bash
 npm ci
