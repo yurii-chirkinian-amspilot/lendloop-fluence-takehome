@@ -4,6 +4,7 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useMemo, useState, type FormEvent } from "react";
 import { api } from "../../convex/_generated/api";
+import { showRequestForm } from "./request-visibility";
 
 type CatalogTool = FunctionReturnType<typeof api.tools.catalog>[number];
 
@@ -72,7 +73,7 @@ export default function AllToolsPage() {
               {tool.isOwner ? <p className="muted">Your listing</p> : null}
               {tool.trustedLender ? <p className="success">Trusted Lender</p> : null}
             </div>
-            {!tool.isOwner && tool.available ? <RequestForm tool={tool} /> : null}
+            {showRequestForm(tool) ? <RequestForm tool={tool} /> : null}
           </article>
         ))}
       </div>

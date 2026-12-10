@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import { defineTestApp } from "convex-test";
 import { describe, expect, test } from "vitest";
+import { showRequestForm } from "../app/dashboard/request-visibility";
 import * as loans from "../convex/loans";
 import * as notifications from "../convex/notifications";
 import * as profiles from "../convex/profiles";
@@ -47,6 +48,11 @@ async function expectCode(promise: Promise<unknown>, code: string) {
 }
 
 describe("borrow requests", () => {
+  test("shows the request form for a non-owned tool unavailable today", () => {
+    expect(showRequestForm({ isOwner: false, available: false })).toBe(true);
+    expect(showRequestForm({ isOwner: true, available: true })).toBe(false);
+  });
+
   test("rejects unauthenticated requests and all invalid UTC date ranges", async () => {
     const t = app.createTest();
     const { toolId } = await createTool(t);
