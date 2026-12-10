@@ -402,3 +402,216 @@ Committed sanitized evidence was independently parsed and checked. `n8n/evidence
 **Actual:** The runbook retains the pre-remediation `rawBody` field name. Runtime behavior and importability are unaffected because the exports are correct. This is non-gating for the Phase 4 automation acceptance scope, but the n8n owner should correct it before final handover.
 
 No material defect remains in the focused acceptance scope. QA-4-01 is closed and the executable Phase 4 automation gate passes. This does not change the separately blocked live Clerk/browser rows or convert the mock Docker boundary into hosted Convex evidence.
+
+## Phase 5 final QA
+
+- Date: 2026-12-10 UTC
+- Exact tested head: `bfad1cb450bb3ef4b45b77e1c4f04e3d86c4f8d0`
+- Approved Phase 5 contract SHA-256: `197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32`
+- Executable/local quality gate: **PASS**
+- Full Phase 5 gate: **BLOCKED**
+- Live Clerk/provider/browser: **BLOCKED**
+- Hosted Convex-to-real-n8n: **NOT RUN**
+- Interactive account-backed Convex initialization: **NOT RUN**
+- Production deployment: **NOT RUN**
+- `no-mistakes`: **NOT AVAILABLE**
+
+The candidate includes PM approval `75089d21ea401442c28eac1ce40e52e4d18b5269` and Reviewer completion `bfad1cb450bb3ef4b45b77e1c4f04e3d86c4f8d0`. QA independently executed the final checklist rather than accepting either handoff as proof.
+
+The full gate is blocked because 22 checklist rows still require genuine Clerk-backed browser evidence. It also is not handover-ready: `docs/production-notes.md` and `docs/agent-process.md` are absent, and the public default branch still points to `8ac5fc1b705e9789e24f835f4cb2b4c385049294` rather than this candidate. Those three delivery gaps are not external browser blockers and must be completed before final handover. No material defect was found in the locally executable application, Convex, signed-route, or n8n acceptance scope.
+
+### Exact identity, preservation, and tool preflight
+
+The branch was `agent/qa`, initially clean, with both requested commits in ancestry. The complete pre-Phase-5 QA report was preserved before this append at SHA-256 `acfdff349c87e59de3b14488a23eea405156a5409b3c1ae87b524d4b79ca98ef`.
+
+Historical ISSUES artifacts remain byte-identical to their creation commits:
+
+| Preserved artifact | SHA-256 |
+|---|---|
+| `docs/reviews/phase2-code-review.md` | `0567bb961be8af6c64c2a1994a938624f289cf4d387f2bd16588acaa7d3794fd` |
+| `docs/reviews/phase5-final-review.md` | `60f59d54d1104b23720249aa9f7655f60ced0e9352ba9eea37f4a6a71e6b59c6` |
+| `orchestration/handoffs/pm-phase5-contract-reapproval.md` | `5835e17a074985effa8a9bbca4f19805757aef2ce0eef8ca827aaefc4d3c15f5` |
+| `docs/reviews/phase4-automation-review.md` | `aff0f1eb385d1c26539f1f43cf6ca8f973244fb9b2545f93ec84e8485414edd7` |
+| `docs/reviews/phase4-automation-rereview.md` | `7d592b337326e091d1819a4581ecc27eb1f2b26590c04920c5afe6a920be0550` |
+
+No `no-mistakes` executable, package, repository configuration, Pi skill, or matching project file was present. It was not run and is recorded as **NOT AVAILABLE**, not PASS.
+
+### Command results
+
+| Check | Independent result |
+|---|---|
+| Runtime inventory | Node `v24.11.0`, npm `11.6.1`, Docker `28.5.1`, Compose `2.40.2`, SQLite `3.43.2`, LibreSSL `3.3.6` |
+| Full-history whitespace check | PASS, `git diff --check` from the empty tree through candidate produced zero lines |
+| `npm ci` | PASS, exit 0; 513 packages installed, 514 audited, 0 vulnerabilities |
+| `npm run lint` | PASS, exit 0 |
+| `npm run typecheck` | PASS, exit 0; strict TypeScript remains enabled |
+| `npm test` | PASS, exit 0; 3 files, 35/35 tests |
+| Signed-route body/order focus | PASS; 2/2 focused tests, 13 skipped; all three routes reject missing/malformed/stale/future headers with zero stream reads, enforce empty/65,536/65,537 behavior, ignore false `Content-Length`, and create zero effects |
+| Write-back idempotency focus | PASS; 3/3 focused tests, 12 skipped; alternate derived ID, concurrent/repeated borrow, duplicate-first reminder, and invalid-first retry behavior |
+| Authorization and loan focus | PASS; 2 files, 20/20 tests |
+| `npm run build` | PASS, exit 0; nine App Router routes and Clerk proxy compiled |
+| `npm audit --audit-level=high` | PASS, exit 0; 0 vulnerabilities |
+| UI/source assertions | PASS; brand, tagline, exact sign-in label, public Convex query, category filter, request wiring, shell initialization/routes, and responsive 15 rem/760 px constraints present |
+| Clean-archive anonymous Convex setup | PASS on corrected portable run; `npm ci`, anonymous init, three backend env sets, and `convex dev --once` succeeded; nine indexes prepared; generated selection and URL preserved |
+| Generated Convex consistency | PASS; all 5 tracked `convex/_generated/**` files byte-identical to clean-archive output |
+| Workflow/evidence JSON | PASS; four JSON artifacts parsed and 5/5 committed raw-capture byte/hash checks matched |
+| Contract and exported order | PASS; contract hash exact; exported source SHA-256 `5689da709ef98ee9a7c41a048cfa5b10d4f637b3a57fb8ed7d835024e7af6b44`; headers < freshness < configuration < body read < 65,536 limit < raw hash |
+| `node n8n/tests/static-check.mjs` | PASS; candidate contract, boundary order, zero-read missing configuration, signing, and retries |
+| `node n8n/tests/freshness-boundary.mjs` | PASS; missing configuration rejected with zero body reads; receiver-observed ±300 accepted and ±301 rejected with zero rejected effects |
+| `bash n8n/tests/version-check.sh` | PASS; n8n `3.5.6`, digest `sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03` |
+| Compose validation | PASS with placeholders; the QA wrapper later exited 1 only because a no-listener `lsof` pipeline was under `pipefail`, after Compose had already returned success |
+| Fresh-volume Docker integration | PASS, exit 0; two imports, two publications, positive/duplicate/retry/terminal/negative paths, visible terminal failure, and cleanup |
+| Generated runtime artifact scan | PASS; 61 detailed plus 7 committed files independently scanned using the observed active secret/key: exact secrets 0, signatures 0, raw CLI files 0, env/transient files 0 |
+| Tracked/history/export scan | PASS; tracked env files 0, tracked high-confidence secrets 0, all-history high-confidence secrets 0, forbidden workflow fields/values 0, committed/generated signature files 0 |
+| Public GitHub visibility | PARTIAL; anonymous GitHub API HTTP 200, `private: false`, visibility `public`, default branch `main`; public `main` is `8ac5fc1`, not candidate `bfad1cb` |
+| App startup preflight | BLOCKED as expected; dev server became ready, anonymous `GET /` returned HTTP 500 with `Clerk keys are missing from your environment` |
+| Final cleanup | PASS; test containers, volumes, networks, ports 39001/3100/3210/3211, env files, integration detail, archive scratch, and QA temp files all zero |
+
+The first clean-archive QA wrapper reached successful Convex generation but then exited 127 because macOS Bash 3 does not provide `mapfile`; its trap removed the archive and local state. QA reran the same documented commands with a portable file-count loop and obtained the PASS above. This was a QA wrapper defect, not a repository setup failure.
+
+### Signed HTTP and n8n execution evidence
+
+The Convex implementation has one shared `SIGNED_BODY_MAX_BYTES = 65_536` constant. Source and behavior establish the required order: metadata and no encoding, strict signing headers, freshness, configured secret, bounded streaming, exact-byte HMAC, then JSON/route/effect validation. Focused route tests observed zero consumed bytes for four cheap-rejection classes across all three routes. Exact 65,536 bytes reached payload validation; 65,537 returned 413 despite `Content-Length: 1`; empty input returned 400; all rejected cases had zero events and notifications.
+
+The actual exported n8n verifier independently rejected missing configuration as `LENDLOOP_REJECTED:AUTOMATION_NOT_CONFIGURED` with a fail-if-called body accessor and `rawBodyReads: 0`. Its controlled clock accepted past/future 300 seconds and rejected 301 seconds with zero rejected continuation effects.
+
+The fresh Docker run imported and published both exact exports in n8n 3.5.6. It recorded 19 validly signed mock-boundary requests, exactly two borrow effects and one reminder effect. Borrow positive/duplicate/retry-success returned 200; terminal and all negative cases returned the expected non-2xx statuses with no unintended effects. Daily success and duplicate exited 0; terminal exited 1 with narrow status `error`; SQLite retained two success rows and one error row without execution payload. The detailed-tree SHA-256 was `fc8e5b4f8229f5ec279a1948868df4d167ac14f2598bf210be920cfebe754d28` before final cleanup.
+
+Workflow/evidence identities were:
+
+| Artifact | SHA-256 |
+|---|---|
+| Borrow workflow | `6ab07add3fb35ed7b49142d662aaef0576342a16e7fd9c704d1d6a0368f1a381` |
+| Daily workflow | `9611f3680ea17d199798683532eb55b159c83dc2bcd018ae1e7619664d565256` |
+| Freshness evidence | `e6ca9ad9a96a393b709eb9acb520d90e2b2d1d7dbc4ea24e188e3c3e181e7c70` |
+| Integration evidence | `76b54be03e20faa196ee4e316701a071add06bef17c536ef977c8779d5c8f58b` |
+
+This is real local n8n import/execution evidence against `n8n/tests/mock-convex.mjs`. It is not hosted Convex-to-real-n8n evidence.
+
+### Manual/browser preflight and truthful blockers
+
+All required provider variables were absent: `NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY`, `CLERK_SECRET_KEY`, `CONVEX_DEPLOYMENT`, `NEXT_PUBLIC_CONVEX_URL`, `CLERK_JWT_ISSUER_DOMAIN`, `AUTOMATION_SHARED_SECRET`, and `N8N_WEBHOOK_BASE_URL`. No ignored environment file, `$HOME/.convex` account configuration, Convex credential file, Playwright/Puppeteer/Cypress/Selenium dependency, Playwright/Cypress project, or Chrome/Chromium/Firefox executable was available.
+
+Therefore QA did not claim or fabricate:
+
+- Clerk redirect, sign-in, JWT, session, or authenticated shell execution;
+- provider-backed browser CRUD, borrowing, admin, notification, network-projection, desktop/mobile, screenshot, or trace evidence;
+- hosted Convex-to-real-n8n delivery;
+- interactive account-backed `npx convex init`;
+- production deployment or production readiness.
+
+### Acceptance-checklist row comparison
+
+QA did not edit `docs/acceptance-checklist.md`, which is PM-owned. Every requirement row was compared to executable evidence below. “Blocked” retains the checklist's requirement for live browser proof even where backend/source behavior passed.
+
+| ID | Final QA state | Actual proof or gap |
+|---|---|---|
+| S-01 | PASS | Nine App Router routes and proxy built |
+| S-02 | PASS | Strict typecheck and boundary tests passed |
+| S-03 | BLOCKED | Clerk source/denials pass; provider sign-in and shell trace unavailable |
+| S-04 | PASS | 35 tests plus clean anonymous Convex preparation |
+| S-05 | PASS | Pinned fresh-volume n8n startup/import/execution |
+| PUB-01 | BLOCKED | Exact brand in source; no browser rendering |
+| PUB-02 | BLOCKED | Exact tagline in source; no browser rendering |
+| PUB-03 | BLOCKED | Convex projection behavior passes; no browser fixture/network trace |
+| PUB-04 | BLOCKED | Exact two-field backend test passes; no browser response trace |
+| PUB-05 | BLOCKED | Owner/extra-field omission test passes; no browser network inspection |
+| PUB-06 | BLOCKED | Exact Clerk entry source passes; no redirect trace |
+| APP-01 | BLOCKED | Create behavior/source passes; no authenticated form execution |
+| APP-02 | BLOCKED | Own success/other denial passes; no browser edit flow |
+| APP-03 | BLOCKED | Soft-delete ownership/preservation passes; no browser delete flow |
+| APP-04 | BLOCKED | Date/own/inactive/conflict tests pass; no browser request flow |
+| APP-05 | BLOCKED | Owner/non-owner approval tests pass; no browser flow |
+| APP-06 | BLOCKED | Owner/non-owner decline tests pass; no browser flow |
+| APP-07 | BLOCKED | Owner/borrower/unrelated/wrong-state tests pass; no browser flow |
+| APP-08 | BLOCKED | Availability fixtures pass; no rendered catalog evidence |
+| APP-09 | BLOCKED | Filter wiring/source passes; no component/browser interaction |
+| APP-10 | BLOCKED | Owner-scoped query/route passes; no browser evidence |
+| APP-11 | BLOCKED | Borrower-scoped query/route passes; no browser evidence |
+| APP-12 | BLOCKED | Owner-scoped incoming query/route passes; no browser evidence |
+| APP-13 | BLOCKED | Responsive source constraints pass; no desktop/mobile usability run |
+| AUTH-01 | PASS | Schema and invalid-role constraints inspected/tested |
+| AUTH-02 | PASS | Unauthenticated, own, and other-owner tests |
+| AUTH-03 | PASS | Owner/borrower/unrelated/state matrix |
+| AUTH-04 | PASS | Normal-user denial and admin delete/history behavior |
+| AUTH-05 | BLOCKED | Admin query behavior passes; required browser admin view absent |
+| AUTH-06 | PASS | Denial, admin success, repeat-safe state |
+| AUTH-07 | PASS | Unrelated-admin edit/transition denials |
+| AUTH-08 | PASS | Query inventory and direct denials |
+| AUTH-09 | PASS | Mutation inventory and direct denials |
+| AUTH-10 | PASS | Internal/public action boundary inspection and tests |
+| AUTH-11 | PASS | Signed route positive and comprehensive rejection tests |
+| AUTH-12 | PASS | Direct calls bypassing React reject |
+| AUTH-13 | BLOCKED | Denial/default/repeat/forbidden/concurrent behavior passes; live shell ordering trace absent |
+| STATE-01 | PASS | Server-owned lifecycle, availability, and forged-field tests |
+| STATE-02 | PASS | Valid/invalid/repeated transition matrix |
+| STATE-03 | PASS | Past/malformed/reversed/inclusive-overlap tests |
+| N8N-B-01 | PASS | JSON parse plus fresh import/publish at pinned version |
+| N8N-B-02 | PASS | Creation and all status source-event paths plus imported workflow |
+| N8N-B-03 | PASS, bounded | Executable signed contract passed; hosted Convex-to-real-n8n NOT RUN |
+| N8N-B-04 | PASS | Server-derived lender/borrower notification effects |
+| N8N-B-05 | PASS | Exact minimal captured fields and no owner data |
+| N8N-B-06 | BLOCKED | Backend public omission passes; browser/network inspection absent |
+| N8N-D-01 | PASS | JSON parse plus fresh import/publish |
+| N8N-D-02 | PASS | Imported UTC schedule and manual execution path |
+| N8N-D-03 | PASS | Signed overdue scan and exclusion fixtures |
+| N8N-D-04 | PASS | Per-loan reminder mapping and recipient-scoped effects |
+| N8N-D-05 | PASS | Success, duplicate, retry, and terminal write-backs |
+| SEC-01 | PASS | Fixed HMAC vector and signed Convex outbound request |
+| SEC-02 | PASS | Actual exported verifier positive/negative no-effect paths |
+| SEC-03 | PASS | Actual workflow signing captured and independently verified |
+| SEC-04 | PASS | Convex unsigned/malformed/wrong-secret paths reject |
+| SEC-05 | PASS | Header/body equality and tamper tests |
+| SEC-06 | PASS | Approved contract, architecture, code, exports, and vector agree |
+| SEC-07 | PASS | Receiver-observed past 300 accept / 301 reject |
+| SEC-08 | PASS | Receiver-observed future 300 accept / 301 reject |
+| SEC-09 | PASS | Tracked/history/runtime exact-secret scans found zero |
+| SEC-10 | PASS | No workflow credential object or serialized secret |
+| REL-01 | PASS | Derived ID, concurrent, duplicate-first, invalid-first reminder evidence |
+| REL-02 | PASS | Derived ID, repeated/concurrent borrow evidence |
+| REL-03 | PASS | Three-attempt imported retries and terminal failures |
+| REL-04 | PASS | CLI/HTTP status, SQLite error row, and service-log markers visible |
+| OPT-01 | OPTIONAL | Not required and no activity UI claimed |
+| DEL-01 | PASS | Required application source tracked; quality commands pass |
+| DEL-02 | PASS | Exact borrow workflow path, parse/import/execution |
+| DEL-03 | PASS | Exact daily workflow path, parse/import/execution |
+| DEL-04 | PASS | Compose config/startup and secret scan |
+| DEL-05 | PASS | Placeholder-only example; deployment/public URL intentionally generated, not assigned |
+| DEL-06 | PASS, bounded | Corrected clean-archive anonymous setup passed; account-backed path NOT RUN |
+| DEL-07 | PASS | Runtime/Compose/backend variables cross-checked; generated Convex values documented separately |
+| DEL-08 | PASS | README architecture summary plus detailed architecture match implementation |
+| DEL-09 | PASS | Secret and data-minimization decisions match projections and tests |
+| DEL-10 | PASS | Fresh import followed documented n8n steps |
+| DEL-11 | PASS | Documented verification commands independently passed |
+| DEL-12 | ISSUES | Required `docs/production-notes.md` is absent |
+| DEL-13 | ISSUES | Required `docs/agent-process.md` is absent |
+| DEL-14 | ISSUES | Repository is publicly visible, but public default branch is `8ac5fc1`, not candidate `bfad1cb` |
+| DEL-15 | PASS | Tracked/history/provenance scans found no client code, data, tokens, or screenshots |
+
+### Checklist overclaim and staleness review
+
+No plain `PASS` row was found to rely on fake browser, hosted, or production evidence. `N8N-B-03` is explicitly and correctly bounded to an executable contract. The 22 live Clerk/browser rows remain blocked and are not overclaimed.
+
+The checklist is nevertheless stale for final use:
+
+- `N8N-B-06` is `PLANNED` but should remain **BLOCKED: LIVE CLERK/BROWSER** because its backend proof passes while required browser/network inspection does not.
+- `DEL-01`, `DEL-05`, `DEL-06`, `DEL-07`, `DEL-08`, `DEL-09`, `DEL-11`, and `DEL-15` now have executable/documentary PASS evidence above but remain `PLANNED` pending PM disposition.
+- `DEL-12` and `DEL-13` are not merely unexecuted commands; their required files are absent.
+- `DEL-14` has public-visibility proof but fails candidate/default-branch commit match.
+
+### External blocker and handover remediation
+
+To clear the external browser block without inventing evidence:
+
+1. Supply reviewer-owned Clerk development keys and a Convex development account/deployment; configure Clerk's Convex JWT template and the matching backend `CLERK_JWT_ISSUER_DOMAIN`.
+2. Run the normal account-backed README initialization in a fresh clone, preserving Convex-generated values; set backend automation values without committing them.
+3. Install a supported browser plus Playwright or equivalent, then execute the public, sign-in, profile-shell, listing CRUD, request/approve/decline/return, admin, notifications, projection/network, and approximately 390 px/desktop viewport plan with fictional accounts. Retain genuine screenshots/traces.
+4. For hosted end-to-end automation evidence, expose reviewer-controlled n8n over reachable HTTPS, configure the same reviewed secret and URL in a hosted Convex development deployment, and capture actual Convex-to-n8n and signed write-back executions. Do not substitute the mock harness.
+5. The Lead/PM must add and verify `docs/production-notes.md` and `docs/agent-process.md`, update the PM-owned checklist from this evidence, publish the integrated candidate plus QA commit to public `main`, and anonymously verify the resulting default-branch SHA.
+6. Keep `no-mistakes` **NOT AVAILABLE** unless it is genuinely installed and initialized; do not retroactively label it PASS.
+
+### Phase 5 decision
+
+**Executable gate: PASS.** Install, lint, strict typecheck, 35 tests, build, audit, Convex generation, authorization/state behavior, bounded signed routes, idempotency, workflow import/execution, secret scans, public visibility, and resource cleanup all have independent evidence.
+
+**Full Phase 5 gate: BLOCKED.** Required live Clerk/browser evidence cannot run with the available prerequisites. In addition, the two required Phase 6 documents and public candidate publication remain incomplete, so the repository would not be ready for final handover even after clearing the external browser block.
