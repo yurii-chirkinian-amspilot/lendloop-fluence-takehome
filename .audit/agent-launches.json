@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "recorded_at": "2026-12-10T11:33:09Z",
+  "workspace": "wS",
+  "model": "openai-codex/gpt-5.6-sol",
+  "agents": [
+    {
+      "name": "lendloop-pm",
+      "role": "Product Manager",
+      "branch": "agent/pm",
+      "worktree": "../Fluence_LendLoop-worktrees/pm",
+      "skills": ["grill-me", "architect", "principle-sequence-verifiable-units", "show-me-your-work", "unslop"]
+    },
+    {
+      "name": "lendloop-dev",
+      "role": "Developer",
+      "branch": "agent/developer",
+      "worktree": "../Fluence_LendLoop-worktrees/developer",
+      "skills": ["architect", "principle-boundary-discipline", "principle-make-operations-idempotent", "principle-test-behavior-not-implementation", "tdd", "ponytail", "show-me-your-work"]
+    },
+    {
+      "name": "lendloop-review",
+      "role": "Code Reviewer",
+      "branch": "agent/reviewer",
+      "worktree": "../Fluence_LendLoop-worktrees/reviewer",
+      "skills": ["unslop", "correct", "principle-test-behavior-not-implementation", "ponytail", "show-me-your-work"]
+    },
+    {
+      "name": "lendloop-qa",
+      "role": "QA Engineer",
+      "branch": "agent/qa",
+      "worktree": "../Fluence_LendLoop-worktrees/qa",
+      "skills": ["principle-test-behavior-not-implementation", "principle-sequence-verifiable-units", "show-me-your-work", "unslop"]
+    },
+    {
+      "name": "lendloop-n8n",
+      "role": "n8n Workflow Builder",
+      "branch": "agent/n8n",
+      "worktree": "../Fluence_LendLoop-worktrees/n8n",
+      "skills": ["principle-make-operations-idempotent", "principle-boundary-discipline", "ponytail", "show-me-your-work", "unslop"]
+    }
+  ]
+}
