@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 Owner: Developer
-Status: focused Content-Encoding revision awaiting a new PM contract hash approval
+Status: focused bounded-body revision awaiting a new PM contract hash approval
 
 This file is the exact implementation handoff for the n8n Builder. It does not claim n8n import or execution. `docs/architecture.md` remains the approved product contract; the details below identify the implemented Convex names, responses, and retry behavior.
 
@@ -29,7 +29,8 @@ All signed requests use:
 - no query string and no unlisted trailing slash;
 - exact `Content-Type: application/json`;
 - no `Content-Encoding` header; receivers reject the header's presence with `CONTENT_ENCODING_NOT_ALLOWED` before reading or hashing the body, including values such as `identity`, `gzip`, and `br`;
-- UTF-8 request body bytes;
+- UTF-8 request body length from 1 through 65,536 raw bytes inclusive; receivers stream with that maximum, reject empty or oversized input before hashing/parsing/effects, and do not rely on `Content-Length`;
+- exact raw UTF-8 request body bytes for accepted-size input;
 - SHA-256 body hash and HMAC-SHA256 signature;
 - lowercase hexadecimal digests.
 
@@ -256,19 +257,22 @@ Duplicate lookup occurs before mutable loan state. A successful reminder followe
 
 Verification order is fixed:
 
-1. exact request method/path/query/content type, absence of `Content-Encoding`, and strict three-header grammar;
-2. inclusive timestamp freshness;
-3. exact raw-body hash, HMAC, lowercase hex decode, constant-time digest comparison;
-4. JSON parse and exact envelope fields;
-5. version/header timestamp/header event-ID equality and exact route type;
-6. exact route payload schema;
-7. write-back derived-ID equality;
-8. duplicate-first transactional mutation;
-9. authoritative source/loan checks and atomic notification plus successful activity insertion.
+1. exact request method/path/query/content type and absence of `Content-Encoding`;
+2. strict signing-header grammar;
+3. inclusive timestamp freshness;
+4. configured shared secret;
+5. streaming raw-body read with a 65,536-byte maximum, rejecting zero bytes or overflow without relying on `Content-Length`;
+6. exact raw-body hash, HMAC, lowercase hex decode, and constant-time 32-byte digest comparison;
+7. JSON parse and exact envelope fields;
+8. version/header timestamp/header event-ID equality and exact route type;
+9. exact route payload schema;
+10. write-back derived-ID equality;
+11. duplicate-first transactional mutation;
+12. authoritative source/loan checks and atomic notification plus successful activity insertion.
 
-Authentication, freshness, signature, envelope, payload, or derived-ID failures happen before side effects. Error responses are non-2xx JSON containing only a narrow `code`. Implemented codes include:
+Steps 1–4 consume no body bytes. Metadata, signing-header, freshness, configuration, body, signature, envelope, payload, or derived-ID failures happen before effects. Error responses are non-2xx JSON containing only a narrow `code`. Implemented codes include:
 
-- `INVALID_REQUEST`, `CONTENT_ENCODING_NOT_ALLOWED`, `INVALID_HEADERS`, `STALE_TIMESTAMP`, `INVALID_SIGNATURE`;
+- `INVALID_REQUEST`, `CONTENT_ENCODING_NOT_ALLOWED`, `INVALID_HEADERS`, `STALE_TIMESTAMP`, `EMPTY_BODY`, `BODY_TOO_LARGE`, `INVALID_BODY`, `INVALID_SIGNATURE`;
 - `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `EVENT_ID_MISMATCH`;
 - `EVENT_ID_CONFLICT`, `SOURCE_EVENT_NOT_FOUND`, `SOURCE_EVENT_INVALID`;
 - `LOAN_NOT_FOUND`, `TOOL_NOT_FOUND`, `INVALID_REMINDER_DATE`, `LOAN_NOT_OVERDUE`;
@@ -284,4 +288,4 @@ No current-user/admin activity UI or query was added. Required state already rem
 
 ## Developer evidence
 
-`tests/automation.test.ts` covers the fixed vector, 300/301-second boundaries, malformed/missing/bad signatures, path/raw-byte binding, exact envelopes and payloads, alternate IDs, overdue projection, repeated/concurrent write-backs, invalid-first behavior, state-change-after-success duplicates, server-derived recipients/content, minimal outbound payload, source-event generation, successful signed delivery, recorded retryable failure, and rejection of `identity`, `gzip`, and `br` Content-Encoding headers across all three routes with no effects. This contract revision requires a new PM SHA-256 approval before Builder use.
+`tests/automation.test.ts` covers the fixed vector, 300/301-second boundaries, malformed/missing/bad signatures, zero-byte consumption for metadata/signing/freshness rejection, the exact 65,536-byte body boundary, empty and oversized bodies, path/raw-byte binding, exact envelopes and payloads, alternate IDs, overdue projection, repeated/concurrent write-backs, invalid-first behavior, state-change-after-success duplicates, server-derived recipients/content, minimal outbound payload, source-event generation, successful signed delivery, recorded retryable failure, and rejection of `identity`, `gzip`, and `br` Content-Encoding headers across all three routes with no effects. This bounded-body contract revision requires a new PM SHA-256 approval before use.

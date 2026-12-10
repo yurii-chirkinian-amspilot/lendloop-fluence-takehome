@@ -12,8 +12,9 @@ const integrationEvidence = parse('n8n/evidence/phase4-integration-summary.json'
 const focusedFreshnessTest = readFileSync('n8n/tests/freshness-boundary.mjs', 'utf8');
 const dockerBorrowCases = readFileSync('n8n/tests/borrow-cases.mjs', 'utf8');
 
-assert.equal(createHash('sha256').update(contract).digest('hex'), '23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6');
+assert.equal(createHash('sha256').update(contract).digest('hex'), '2a89def3acd4cc6904213447e0faec5fb08ff893fc62904737a4097a6cc38fe3');
 assert.match(contract.toString('utf8'), /no `Content-Encoding` header/);
+assert.match(contract.toString('utf8'), /1 through 65,536 raw bytes inclusive/);
 assert.match(compose, /n8n:3\.5\.6@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03/);
 assert.match(compose, /N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"/);
 assert.match(compose, /NODE_FUNCTION_ALLOW_BUILTIN: "crypto"/);
@@ -63,7 +64,7 @@ assert.equal(webhook.parameters.path, 'lendloop-borrow-request');
 assert.equal(webhook.parameters.responseMode, 'lastNode');
 assert.equal(webhook.parameters.options.rawBody, true);
 const borrowCode = borrow.nodes.find((node) => node.type === 'n8n-nodes-base.code').parameters.jsCode;
-for (const seam of ['getBinaryDataBuffer', "headers['content-type'] !== 'application/json'", 'Math.abs(now - timestamp) > 300', "'/webhook/lendloop-borrow-request'", 'timingSafeEqual', "signatureHeader.slice(3), 'hex'", 'JSON.parse(rawText)', "['version', 'timestamp', 'eventId', 'type', 'payload']", "['loanId', 'recipientProfileId', 'toolName', 'startDate', 'endDate', 'status']", 'borrow-notification:']) assert.ok(borrowCode.includes(seam), seam);
+for (const seam of ['getBinaryDataBuffer', "headers['content-type'] !== 'application/json'", 'Math.abs(now - timestamp) > 300', 'rawBody.length > 65536', "'/webhook/lendloop-borrow-request'", 'timingSafeEqual', "signatureHeader.slice(3), 'hex'", 'JSON.parse(rawText)', "['version', 'timestamp', 'eventId', 'type', 'payload']", "['loanId', 'recipientProfileId', 'toolName', 'startDate', 'endDate', 'status']", 'borrow-notification:']) assert.ok(borrowCode.includes(seam), seam);
 assert.ok(borrowCode.indexOf('timingSafeEqual') < borrowCode.indexOf('JSON.parse(rawText)'), 'signature check must precede workflow JSON parsing');
 assert.equal(focusedEvidence.exportedNodeSourceSha256, createHash('sha256').update(borrowCode).digest('hex'));
 assert.deepEqual(

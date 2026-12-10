@@ -153,7 +153,8 @@ The public response must not serialize a full tool document and remove fields af
 - Character encoding: UTF-8.
 - Timestamp: whole Unix seconds in base 10 with no sign, decimal point, whitespace, or leading zero except the value `0`.
 - Freshness window: accept when `abs(receiverNowUnixSeconds - timestamp) <= 300`. Reject timestamps more than 300 seconds old and more than 300 seconds in the future.
-- All signed routes use `POST`, `Content-Type: application/json`, no query string, and the exact path listed in the route contract.
+- All signed routes use `POST`, `Content-Type: application/json`, no query string, no `Content-Encoding` header, and the exact path listed in the route contract.
+- Signed bodies are 1 through 65,536 raw bytes inclusive. Receivers stream with a 65,536-byte maximum and do not rely on `Content-Length`; empty and oversized bodies reject before hashing, parsing, or effects.
 
 The same take-home secret is used in both directions. Production must use per-service secrets, rotation, and a replay store.
 
@@ -243,17 +244,19 @@ A unit test can set receiver time to `1735689600` to pass freshness. The receive
 
 ### Verification order
 
-1. Require the three headers and their exact value grammar.
-2. Parse the header timestamp and reject it outside the inclusive 300-second window in either direction.
-3. Compute the body hash from exact raw bytes and the HMAC for the request's fixed method and path.
-4. Decode and compare signature bytes in constant time.
-5. Parse JSON. Require exactly the envelope fields and the route-specific payload schema.
-6. Require body version `1`, body timestamp equal to the header timestamp, and body event ID equal to the header event ID.
-7. Require the route-specific type.
-8. For a write-back route, recompute the expected event ID from validated payload fields with the route-specific pure helper below. Require exact byte-for-byte string equality between that expected ID and the already matched envelope/header ID. Reject a mismatch before an idempotency lookup or side effect.
-9. Pass the recomputed event ID into the duplicate-first transaction described under Idempotency and concurrency. Non-write-back routes continue to their route-specific authorization and state checks.
+1. Require exact `POST`, route path, no query string, exact `Content-Type: application/json`, and no `Content-Encoding` header.
+2. Require the three signing headers and their exact value grammar.
+3. Parse the header timestamp and reject it outside the inclusive 300-second window in either direction.
+4. Require the configured shared secret.
+5. Stream the raw request body with a 65,536-byte maximum. Reject zero bytes as `EMPTY_BODY`, more than 65,536 bytes as `BODY_TOO_LARGE`, and a stream read failure as `INVALID_BODY`. Do not rely on `Content-Length`.
+6. Compute the body hash from the exact collected bytes and the HMAC for the request's fixed method and path.
+7. Decode and compare the already grammar-validated 32-byte signature digest in constant time.
+8. Parse JSON. Require exactly the envelope fields and the route-specific payload schema.
+9. Require body version `1`, body timestamp equal to the header timestamp, body event ID equal to the header event ID, and the route-specific type.
+10. For a write-back route, recompute the expected event ID from validated payload fields with the route-specific pure helper below. Require exact byte-for-byte string equality between that expected ID and the already matched envelope/header ID. Reject a mismatch before an idempotency lookup or side effect.
+11. Pass the recomputed event ID into the duplicate-first transaction described under Idempotency and concurrency. Non-write-back routes continue to their route-specific authorization and state checks.
 
-Authentication, freshness, schema, type, or derived-ID failures return a non-2xx response and create no notification or automation activity. Retry attempts keep the stable event ID but may use a new timestamp, body serialization, and signature.
+Metadata, signing-header, freshness, configuration, body-size, authentication, schema, type, or derived-ID failures return a non-2xx response and create no notification or automation activity. Metadata/header/freshness failures consume no body bytes. Retry attempts keep the stable event ID but may use a new timestamp, body serialization, and signature.
 
 ## Endpoint and webhook contracts
 

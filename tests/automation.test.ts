@@ -5,6 +5,7 @@ import {
   borrowNotificationEventId,
   canonicalString,
   overdueReminderEventId,
+  SIGNED_BODY_MAX_BYTES,
   sha256Hex,
   signRawBody,
   utf8,
@@ -105,6 +106,48 @@ async function signedInit(
 
 async function responseJson(response: Response): Promise<Record<string, unknown>> {
   return await response.json() as Record<string, unknown>;
+}
+
+function countedBody(size: number) {
+  let consumedBytes = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    pull(controller) {
+      consumedBytes += size;
+      controller.enqueue(new Uint8Array(size));
+      controller.close();
+    },
+  }, { highWaterMark: 0 });
+  return { stream, consumedBytes: () => consumedBytes };
+}
+
+function streamInit(headers: Record<string, string>, body: ReadableStream<Uint8Array>): RequestInit {
+  return {
+    method: "POST",
+    headers,
+    body: body as unknown as BodyInit,
+    duplex: "half",
+  } as RequestInit;
+}
+
+function scanBodyWithSize(size: number, timestamp: number, eventId: string): string {
+  const empty = JSON.stringify({
+    version: "1",
+    timestamp,
+    eventId,
+    type: "overdue.scan.request",
+    payload: { padding: "" },
+  });
+  const paddingLength = size - utf8(empty).byteLength;
+  if (paddingLength < 0) throw new Error("Requested test body is too small");
+  const rawBody = JSON.stringify({
+    version: "1",
+    timestamp,
+    eventId,
+    type: "overdue.scan.request",
+    payload: { padding: "x".repeat(paddingLength) },
+  });
+  if (utf8(rawBody).byteLength !== size) throw new Error("Test body size mismatch");
+  return rawBody;
 }
 
 describe("automation signing", () => {
@@ -270,6 +313,117 @@ describe("signed automation HTTP routes", () => {
         endDate: utcDateIn(-2),
       }],
     });
+  });
+
+  test("rejects bad signing headers and freshness before consuming oversized streams", async () => {
+    const t = app.createTest();
+    const now = Math.floor(Date.now() / 1000);
+    const eventId = "prevalidation-stream-test";
+    const routes = [
+      "/automation/overdue-loans",
+      "/automation/borrow-notifications",
+      "/automation/overdue-reminders",
+    ];
+    const headerCases: Array<{
+      name: string;
+      headers: Record<string, string>;
+      code: "INVALID_HEADERS" | "STALE_TIMESTAMP";
+    }> = [
+      {
+        name: "missing",
+        headers: { "Content-Type": "application/json" },
+        code: "INVALID_HEADERS",
+      },
+      {
+        name: "malformed",
+        headers: {
+          "Content-Type": "application/json",
+          "X-LendLoop-Timestamp": String(now),
+          "X-LendLoop-Event-Id": eventId,
+          "X-LendLoop-Signature": "v1=abc",
+        },
+        code: "INVALID_HEADERS",
+      },
+      {
+        name: "stale",
+        headers: {
+          "Content-Type": "application/json",
+          "X-LendLoop-Timestamp": String(now - 3600),
+          "X-LendLoop-Event-Id": eventId,
+          "X-LendLoop-Signature": `v1=${"0".repeat(64)}`,
+        },
+        code: "STALE_TIMESTAMP",
+      },
+      {
+        name: "future",
+        headers: {
+          "Content-Type": "application/json",
+          "X-LendLoop-Timestamp": String(now + 3600),
+          "X-LendLoop-Event-Id": eventId,
+          "X-LendLoop-Signature": `v1=${"0".repeat(64)}`,
+        },
+        code: "STALE_TIMESTAMP",
+      },
+    ];
+
+    for (const path of routes) {
+      for (const headerCase of headerCases) {
+        const body = countedBody(SIGNED_BODY_MAX_BYTES + 1);
+        const response = await t.fetch(path, streamInit(headerCase.headers, body.stream));
+        expect(response.status, `${path} ${headerCase.name}`).toBe(401);
+        expect(await responseJson(response)).toEqual({ code: headerCase.code });
+        expect(body.consumedBytes(), `${path} ${headerCase.name}`).toBe(0);
+      }
+    }
+    expect(await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+    }))).toEqual({ events: [], notifications: [] });
+  });
+
+  test("streams signed bodies with an exact 65,536-byte limit and rejects empty bodies", async () => {
+    const t = app.createTest();
+    const path = "/automation/overdue-loans";
+    const timestamp = Math.floor(Date.now() / 1000);
+    const eventId = "overdue-scan:body-limit";
+
+    const emptyResponse = await t.fetch(path, await signedInit(
+      path,
+      "overdue.scan.request",
+      eventId,
+      {},
+      { timestamp, rawBody: "" },
+    ));
+    expect(emptyResponse.status).toBe(400);
+    expect(await responseJson(emptyResponse)).toEqual({ code: "EMPTY_BODY" });
+
+    const exactBody = scanBodyWithSize(SIGNED_BODY_MAX_BYTES, timestamp, eventId);
+    const exactResponse = await t.fetch(path, await signedInit(
+      path,
+      "overdue.scan.request",
+      eventId,
+      {},
+      { timestamp, rawBody: exactBody },
+    ));
+    expect(exactResponse.status).toBe(400);
+    expect(await responseJson(exactResponse)).toEqual({ code: "INVALID_PAYLOAD" });
+
+    const oversizedBody = scanBodyWithSize(SIGNED_BODY_MAX_BYTES + 1, timestamp, eventId);
+    const oversizedInit = await signedInit(
+      path,
+      "overdue.scan.request",
+      eventId,
+      {},
+      { timestamp, rawBody: oversizedBody },
+    );
+    (oversizedInit.headers as Record<string, string>)["Content-Length"] = "1";
+    const oversizedResponse = await t.fetch(path, oversizedInit);
+    expect(oversizedResponse.status).toBe(413);
+    expect(await responseJson(oversizedResponse)).toEqual({ code: "BODY_TOO_LARGE" });
+    expect(await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+    }))).toEqual({ events: [], notifications: [] });
   });
 
   test("rejects unsigned, malformed, stale, future, reserialized, and mismatched envelopes", async () => {
