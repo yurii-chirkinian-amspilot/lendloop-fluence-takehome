@@ -4,7 +4,7 @@
 
 This matrix maps every requirement in `docs/master-brief.md`, section 1, to planned implementation and evidence. `PLANNED` means the contract covers the requirement but implementation evidence is not complete. `PASS` requires the full evidence named in the row. `BLOCKED: LIVE CLERK/BROWSER` means executable backend or source evidence may pass, but the row still requires provider-backed browser execution that could not run without external development credentials and a browser runtime.
 
-A reviewer may change an item to `PASS` only with a committed artifact and reproducible command, test output, trace, screenshot, import result, or public repository check. Browser-dependent rows remain blocked until real browser evidence exists. JSON parsing is not n8n import or execution evidence. A failure is `ISSUES`; a missing external prerequisite is `BLOCKED`, not PASS.
+A reviewer may change an item to `PASS` only with a committed artifact and reproducible command, test output, trace, screenshot, import result, or public repository check. Browser-dependent rows remain blocked until real browser evidence exists. JSON parsing is not n8n import or execution evidence. A failure is `ISSUES`; a missing external prerequisite is `BLOCKED`, not PASS. A bounded `PASS` names the exact unexecuted external path in the status itself. `PENDING: PUBLICATION` means local/public visibility evidence exists but the integrated candidate is not yet the public default-branch commit.
 
 ## Stack and public experience
 
@@ -70,7 +70,7 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | N8N-B-03 | Convex calls the n8n webhook | Convex internal delivery action and configured webhook URL | Recorded signed request and successful n8n execution | PASS (EXECUTABLE CONTRACT); HOSTED CONVEX-TO-REAL-N8N NOT RUN |
 | N8N-B-04 | n8n notifies the relevant user | Signed write-back and persisted in-app mock notification | Lender recipient test on create; borrower recipient tests on status changes | PASS |
 | N8N-B-05 | Notification path sends only required fields | Contract in `docs/architecture.md` and workflow mapping | Captured payload field inspection and no-owner-data test | PASS |
-| N8N-B-06 | Public app never receives listing-owner details | Public projection | Public query omission test and browser/network inspection | PLANNED |
+| N8N-B-06 | Public app never receives listing-owner details | Public projection | Public query omission test and browser/network inspection | BLOCKED: LIVE CLERK/BROWSER |
 
 ## Daily overdue reminder workflow
 
@@ -106,21 +106,21 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 
 | ID | Requirement | Planned artifact | Required future evidence | Current evidence state |
 |---|---|---|---|---|
-| DEL-01 | Application source code | `app/**`, `components/**`, `convex/**`, configuration | Tracked-file inspection, lint, typecheck, tests, and build | PLANNED |
+| DEL-01 | Application source code | `app/**`, `components/**`, `convex/**`, configuration | Tracked-file inspection, lint, typecheck, tests, and build | PASS |
 | DEL-02 | Borrow workflow at exact required path | `n8n/workflows/borrow-request-notification.json` | Existence, parse, import, and execution result | PASS |
 | DEL-03 | Daily workflow at exact required path | `n8n/workflows/daily-overdue-reminder.json` | Existence, parse, import, and execution result | PASS |
 | DEL-04 | Docker Compose configuration for n8n without embedded secrets | `docker-compose.yml` | `docker compose config`, startup, version, and secret scan | PASS |
-| DEL-05 | Placeholder-only environment example | `.env.example` | Placeholder inspection and secret scan | PLANNED |
-| DEL-06 | README has local setup | `README.md` | Clone-to-run test in a clean checkout | PLANNED |
-| DEL-07 | README lists environment variables | `README.md` | Cross-check against code and Compose references | PLANNED |
-| DEL-08 | README documents architecture | `README.md`, `docs/architecture.md` | Documentation review against implementation | PLANNED |
-| DEL-09 | README documents security and data minimization | `README.md`, `docs/architecture.md` | Documentation and projection review | PLANNED |
+| DEL-05 | Placeholder-only environment example | `.env.example` | Placeholder inspection and secret scan | PASS |
+| DEL-06 | README has local setup | `README.md` | Clone-to-run test in a clean checkout | PASS (ANONYMOUS CLEAN ARCHIVE); ACCOUNT-BACKED INIT NOT RUN |
+| DEL-07 | README lists environment variables | `README.md` | Cross-check against code and Compose references | PASS |
+| DEL-08 | README documents architecture | `README.md`, `docs/architecture.md` | Documentation review against implementation | PASS |
+| DEL-09 | README documents security and data minimization | `README.md`, `docs/architecture.md` | Documentation and projection review | PASS |
 | DEL-10 | README documents n8n import and setup | `README.md`, `n8n/README.md` | Fresh import following only documented steps | PASS |
-| DEL-11 | README lists verification commands | `README.md` | Commands run in clean checkout with recorded exit codes | PLANNED |
-| DEL-12 | Production changes are documented | `docs/production-notes.md` | Required topics review, including secret split/rotation and replay defense | PLANNED |
-| DEL-13 | Multi-agent process, decisions, factual skills, and evidence are documented | `docs/agent-process.md`, `.audit/lendloop-decisions.tsv` | Artifact review against commits and command evidence | PLANNED |
-| DEL-14 | Working public GitHub repository exists only for this take-home | Public repository URL and Git remote | Anonymous URL access, default-branch commit match, and visibility check | PLANNED |
-| DEL-15 | No client repository, code, data, token, or screenshot is used | Git history and tracked files | Provenance review and secret/content scans | PLANNED |
+| DEL-11 | README lists verification commands | `README.md` | Commands run in clean checkout with recorded exit codes | PASS |
+| DEL-12 | Production changes are documented | `docs/production-notes.md` | Required topics review, including secret split/rotation and replay defense | PASS |
+| DEL-13 | Multi-agent process, decisions, factual skills, and evidence are documented | `docs/agent-process.md`, `.audit/lendloop-decisions.tsv` | Artifact review against commits and command evidence | PASS |
+| DEL-14 | Working public GitHub repository exists only for this take-home | Public repository URL and Git remote | Anonymous URL access, default-branch commit match, and visibility check | PENDING: PUBLICATION |
+| DEL-15 | No client repository, code, data, token, or screenshot is used | Git history and tracked files | Provenance review and secret/content scans | PASS |
 
 ## Final verification set
 

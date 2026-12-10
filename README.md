@@ -4,6 +4,28 @@ A small Fluence take-home project: a neighborhood tool-lending board built with 
 
 The assignment source of truth is [`docs/master-brief.md`](docs/master-brief.md). The application includes the public catalog, Clerk/Convex authenticated dashboard, owner-scoped listing management, controlled borrowing transitions, admin operations, a recipient-scoped mock-notification view, the signed Convex automation contract, and two importable self-hosted n8n workflows.
 
+## Current status
+
+The locally executable gate passes: lint, strict typecheck, 35/35 tests, production build, anonymous Convex preparation, and fresh n8n 3.5.6 import/execution have recorded evidence. **Full acceptance remains BLOCKED** because real Clerk/provider credentials and a browser runtime were unavailable. Hosted Convex-to-real-n8n, interactive account-backed Convex initialization, staging, and production are **NOT RUN / NOT DEPLOYED**. Local Docker automation evidence uses `n8n/tests/mock-convex.mjs` and is not a live integration claim.
+
+See:
+
+- [`docs/final-report.md`](docs/final-report.md) — concise requirement status and remaining blockers;
+- [`docs/qa-test-report.md`](docs/qa-test-report.md) — commands, counts, hashes, and manual browser plan;
+- [`docs/production-notes.md`](docs/production-notes.md) — production topology and controls not yet deployed;
+- [`docs/agent-process.md`](docs/agent-process.md) — factual multi-agent chronology, findings, and skills evidence;
+- [`docs/architecture.md`](docs/architecture.md) and the [approved automation contract](orchestration/handoffs/developer-phase4-automation-contract.md) — technical boundaries.
+
+## Clone and navigate
+
+```bash
+git clone https://github.com/yurii-chirkinian-amspilot/lendloop-fluence-takehome.git
+cd lendloop-fluence-takehome
+npm ci
+```
+
+Public final-candidate publication and anonymous clone/SHA verification are still a Lead-owned handover step. Check [`docs/final-report.md`](docs/final-report.md#publication-and-clone-verification-pending) before treating the default branch as final.
+
 ## Local backend setup
 
 Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex account for the normal interactive development path.
@@ -92,14 +114,21 @@ This setup is deliberately manual so no Clerk subject, credential, or personal f
 
 ## Verification
 
+Credential-free repository checks:
+
 ```bash
+npm ci
 npm run lint
 npm run typecheck
 npm test
 npm run build
+npm audit --audit-level=high
 node n8n/tests/static-check.mjs
+node n8n/tests/freshness-boundary.mjs
 bash n8n/tests/version-check.sh
 bash n8n/tests/run-docker-integration.sh
 ```
 
-The Convex behavior suite covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, authenticated catalog authorization, derived availability, and the exact two-field public projection. The Docker integration starts from a fresh isolated n8n volume and uses only generated test secrets plus a local mock Convex boundary.
+The final committed suite contains 35 tests across three files. It covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, catalog authorization/projection, availability and loan transitions, bounded signed routes, and idempotent automation write-backs. The Docker integration starts from a fresh isolated n8n volume, imports and publishes both workflows, and uses generated test secrets plus a local mock Convex boundary.
+
+Commands requiring real Clerk/Convex accounts or a browser are intentionally separate and remain blocked/not run; use the QA manual plan rather than treating the credential-free checks as live acceptance. Production prerequisites and release/rollback steps are in [`docs/production-notes.md`](docs/production-notes.md).
