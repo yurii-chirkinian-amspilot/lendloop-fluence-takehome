@@ -219,6 +219,7 @@ describe("administrator authorization", () => {
       {
         loanId,
         toolId,
+        toolName: listing.name,
         borrowerProfileId: borrower.profileId,
         ownerProfileId: owner.profileId,
         startDate: "2025-01-01",
