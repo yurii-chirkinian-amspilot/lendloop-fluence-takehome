@@ -39,14 +39,15 @@ There are exactly two application roles: `user` and `admin`.
 
 ### Authenticated user
 
-1. As a user, I can create a listing with a name, category, condition, and short description.
-2. As a user, I can edit or soft-delete my listing and cannot change its owner.
-3. As a user, I can see all active tools with derived availability and filter them by category.
-4. As a user, I can request another user's tool for a valid, conflict-free date range.
-5. As a lender, I can approve or decline a pending request for my tool.
-6. As a lender, I can mark my approved loan as returned.
-7. As a user, I have separate My listings, My requests, and Incoming requests views.
-8. As a recipient, I can see persisted in-app notifications created through the borrow-request n8n workflow and daily overdue workflow.
+1. As a newly authenticated Clerk user, I enter the dashboard with one Convex profile initialized to role `user` and `trustedLender: false`; I cannot choose those values.
+2. As a user, I can create a listing with a name, category, condition, and short description.
+3. As a user, I can edit or soft-delete my listing and cannot change its owner.
+4. As a user, I can see all active tools with derived availability and filter them by category.
+5. As a user, I can request another user's tool for a valid, conflict-free date range.
+6. As a lender, I can approve or decline a pending request for my tool.
+7. As a lender, I can mark my approved loan as returned.
+8. As a user, I have separate My listings, My requests, and Incoming requests views.
+9. As a recipient, I can see persisted in-app notifications created through the borrow-request n8n workflow and daily overdue workflow.
 
 ### Admin
 
@@ -63,6 +64,7 @@ All allow and deny decisions below are enforced in Convex. React controls are on
 |---|---|---|---|
 | Read public available-tool projection | Allow | Allow | Allow |
 | Read authenticated active-tool catalog and category filter data | Deny | Allow | Allow |
+| Initialize or return current profile through `profiles.ensureCurrent` | Deny | Allow with no input fields; existing profile is unchanged | Allow with no input fields; existing role and trusted flag are unchanged |
 | Read own profile and notifications | Deny | Own only | Own only |
 | Create a listing | Deny | Allow as self | Allow as self |
 | Edit a listing | Deny | Own only | Own only. Admin role adds no edit-any power. |
@@ -78,9 +80,19 @@ All allow and deny decisions below are enforced in Convex. React controls are on
 | Change an application role through product UI | Deny | Deny | Deny |
 | Call automation HTTP endpoints | Deny | Deny | Deny. A valid signed automation envelope is required instead. |
 
+For the initialization row, the User column includes a Clerk-authenticated principal whose profile does not exist yet. That authentication state is not a third application role. A missing profile always starts as `user`; an existing admin profile is returned unchanged.
+
 Convex obtains the authenticated Clerk subject from server context, resolves its profile and role, and derives owner and borrower references. Browser input cannot supply an authoritative user ID, owner ID, role, availability flag, trusted-lender flag, request status, or automation outcome.
 
 ## Domain rules and transitions
+
+### Profile initialization
+
+The authenticated dashboard shell owns the first profile call. After Clerk authentication and before it issues profile-dependent protected queries, the shell calls the public Convex mutation `profiles.ensureCurrent` once. Navigation must not require a new profile. A repeated shell initialization or retry is safe.
+
+`profiles.ensureCurrent` accepts no arguments. It rejects an unauthenticated call. It derives the Clerk subject from Convex identity, returns the existing profile unchanged when found, or creates exactly one profile with `role: "user"` and `trustedLender: false`. It never accepts or overwrites subject, role, or trusted status. Concurrent first calls for one Clerk subject must return the same logical profile and leave exactly one stored profile. Admin promotion remains a documented server-side setup operation.
+
+Other protected queries and mutations do not create profiles as a side effect. They reject a missing profile, so shell initialization has one clear owner.
 
 ### Listing inputs
 
@@ -157,6 +169,8 @@ The interface must be minimal, responsive enough for basic desktop and mobile us
 - **AC-PUB-02:** The public list comes from Convex and includes only currently available active tools.
 - **AC-PUB-03:** Each public row has only `name` and `category`; the public response contains no owner, Clerk subject, profile ID, description, condition, status record, or loan data.
 - **AC-AUTH-01:** Every non-public query and every mutation resolves Clerk identity and applies server-side authorization.
+- **AC-AUTH-02:** The authenticated dashboard shell calls `profiles.ensureCurrent` before profile-dependent queries. The no-argument mutation rejects unauthenticated callers, creates one default `user` profile, returns an existing profile unchanged, and remains single-record safe under concurrent first calls.
+- **AC-AUTH-03:** Browser callers cannot choose a Clerk subject, role, or trusted-lender value during profile initialization. Admin promotion remains outside product UI.
 
 ### Listings and catalog
 
@@ -183,8 +197,10 @@ The interface must be minimal, responsive enough for basic desktop and mobile us
 - **AC-AUTO-01:** Request creation and each allowed status change produce one stable event for the borrow-request n8n webhook. The lender receives the created event; the borrower receives status events.
 - **AC-AUTO-02:** The daily n8n workflow obtains approved, unreturned overdue loans, persists one in-app reminder per borrower and UTC reminder day, and records the write-back outcome.
 - **AC-AUTO-03:** Both directions use the signed-envelope contract in `docs/architecture.md`; unsigned, malformed, bad-signature, more-than-300-seconds-old, and more-than-300-seconds-future requests are rejected before side effects.
-- **AC-AUTO-04:** Retrying the same write-back event ID returns a safe duplicate response and creates no duplicate notification or automation record.
-- **AC-AUTO-05:** Both exported workflow files import into the documented self-hosted n8n version. Retries or failed executions remain visible and are documented.
+- **AC-AUTO-04:** After signed-envelope and route-schema verification, Convex recomputes the write-back event ID from route payload fields and requires exact equality with the envelope and header ID before any lookup or side effect.
+- **AC-AUTO-05:** A previously successful write-back returns HTTP 200 with `duplicate: true` before mutable loan state is re-evaluated, even if the loan changed afterward, and creates no duplicate notification or automation record.
+- **AC-AUTO-06:** A first write-back whose current authoritative state is invalid returns a non-2xx response and does not reserve its event ID. Concurrent valid first calls create one notification and one successful processing event.
+- **AC-AUTO-07:** Both exported workflow files import into the documented self-hosted n8n version. Retries or failed executions remain visible and are documented.
 
 ### Delivery
 
@@ -203,7 +219,7 @@ The recent automation-activity UI is optional. Production secret rotation, separ
 The documented seed or setup path must create two normal demo users, one demo admin, several tools, and no real personal data.
 
 1. Open the public page. Confirm the brand, tagline, minimal available-tool projection, and Clerk sign-in entry.
-2. Sign in as user A. Create and edit a listing. Show All tools, category filtering, My listings, My requests, and Incoming requests.
+2. Sign in as user A. Confirm the dashboard shell initializes one default user profile without role or trusted-status input. Create and edit a listing. Show All tools, category filtering, My listings, My requests, and Incoming requests.
 3. Sign in as user B. Request user A's tool for a valid future date range. Show that an own-tool request and invalid dates fail.
 4. Execute the borrow-request workflow. Sign in as user A and show one persisted request notification.
 5. As user A, approve the request. Execute the notification workflow and show the status notification for user B. Mark the approved loan returned and show the terminal state.
