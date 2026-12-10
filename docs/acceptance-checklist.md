@@ -1,0 +1,144 @@
+# LendLoop acceptance checklist
+
+## Use of this checklist
+
+This matrix maps every requirement in `docs/master-brief.md`, section 1, to planned implementation and evidence. `PLANNED` means the Phase 1 contract covers the requirement. It does not mean the feature exists or a test passed.
+
+A later reviewer may change an item to `PASS` only with a committed artifact and reproducible command, test output, trace, screenshot, import result, or public repository check. JSON parsing is not n8n import or execution evidence. A failure or missing prerequisite is `ISSUES` or `BLOCKED`, not PASS.
+
+## Stack and public experience
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| S-01 | Next.js with App Router | `app/**`, package configuration | Production build plus route inspection | PLANNED |
+| S-02 | TypeScript with strict boundary validation | TypeScript configuration, application and Convex source | Strict typecheck command and boundary tests | PLANNED |
+| S-03 | Clerk authentication | Clerk provider, middleware, sign-in route, Convex auth configuration | Sign-in browser trace and unauthenticated denial tests | PLANNED |
+| S-04 | Convex data layer and backend logic | `convex/**` | Typecheck, behavior tests, and local query/mutation evidence | PLANNED |
+| S-05 | Self-hosted n8n through Docker Compose | `docker-compose.yml`, `n8n/**` | Fresh container startup, recorded n8n version, health/access evidence | PLANNED |
+| PUB-01 | Public brand is `LendLoop` | Public App Router page | Browser screenshot or trace | PLANNED |
+| PUB-02 | Public page has a short tagline | Public App Router page | Browser screenshot or trace | PLANNED |
+| PUB-03 | Public read-only list comes from Convex and includes available tools | Public page and allowlisted public Convex query | Query behavior test plus browser evidence with fixture | PLANNED |
+| PUB-04 | Public list shows only tool name and category | Public Convex projection | Exact response-shape test proving owner and extra fields are absent | PLANNED |
+| PUB-05 | Public page does not reveal owner details | Public Convex projection | Adversarial response inspection and automated omission test | PLANNED |
+| PUB-06 | Clerk-backed “Sign in to lend or borrow” entry point | Public page and Clerk sign-in route | Browser trace from entry point to Clerk | PLANNED |
+
+## Authenticated experience
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| APP-01 | Create a listing with name, category, condition, and short description | Listing form and owner-derived Convex mutation | Valid create test and browser trace | PLANNED |
+| APP-02 | Edit only own listings | Owner-authorized Convex mutation and edit UI | Own success and other-owner denial tests | PLANNED |
+| APP-03 | Delete only own listings for a normal user | Soft-delete mutation and My listings UI | Own success, other-owner denial, and preservation of active-loan return/reminder behavior | PLANNED |
+| APP-04 | Request another user's available tool for a date range | Request form and intent-specific Convex mutation | Valid request, own-tool denial, inactive/conflict denial, and date validation tests | PLANNED |
+| APP-05 | Approve requests for own tools | Intent-specific owner mutation | Owner success and non-owner denial tests | PLANNED |
+| APP-06 | Decline requests for own tools | Intent-specific owner mutation | Owner success and non-owner denial tests | PLANNED |
+| APP-07 | Mark an approved loan returned when the user owns the tool | Intent-specific owner mutation | Owner success, borrower denial, other-user denial, and wrong-state tests | PLANNED |
+| APP-08 | See all active tools with derived availability status | Authenticated catalog query and All tools view | Fixtures for available, future-reserved, current, and overdue tools plus browser evidence | PLANNED |
+| APP-09 | Filter tools by category | All tools category control | Browser or component behavior test | PLANNED |
+| APP-10 | Separate My listings view | Owner-scoped query and route/view | Cross-user fixture test plus browser evidence | PLANNED |
+| APP-11 | Separate My requests view | Borrower-scoped query and route/view | Cross-user fixture test plus browser evidence | PLANNED |
+| APP-12 | Separate Incoming requests view | Owner-scoped query and route/view | Cross-user fixture test plus browser evidence | PLANNED |
+| APP-13 | Interface is simple, minimal, and usable | App Router pages and focused components | QA desktop/mobile basic usability check; no animation or design-system dependency | PLANNED |
+
+## Roles, permissions, and state
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| AUTH-01 | Exactly two application roles: `user` and `admin` | Convex profile validator and schema | Schema/type inspection and invalid-role test | PLANNED |
+| AUTH-02 | User creates, edits, and deletes only own listings | Server-side identity and owner checks | Unauthenticated, own, and other-owner behavior tests | PLANNED |
+| AUTH-03 | User acts only on a request where they are lender or borrower, as appropriate | Intent-specific loan functions and scoped queries | Owner, borrower, unrelated-user, and invalid-state matrix tests | PLANNED |
+| AUTH-04 | Admin can remove any listing | Admin-authorized soft-delete path | Normal-user denial, admin success on another user's listing, and historical-loan preservation tests | PLANNED |
+| AUTH-05 | Admin can view all loans | Admin-only query and Admin view | Normal-user denial, admin complete-result test, and browser evidence | PLANNED |
+| AUTH-06 | Admin can mark a lender Trusted Lender | Admin-only one-way profile mutation and Admin view | Normal-user denial, admin success, and repeated-safe-state test | PLANNED |
+| AUTH-07 | Admin additions do not silently grant edit-any or loan-transition-any | Permission rules in `docs/PRD.md` and Convex checks | Admin-as-unrelated-user denial tests | PLANNED |
+| AUTH-08 | Authorization is enforced in sensitive Convex queries | Convex query modules | Independent authorization inventory and denial tests | PLANNED |
+| AUTH-09 | Authorization is enforced in Convex mutations | Convex mutation modules | Independent authorization inventory and denial tests | PLANNED |
+| AUTH-10 | Authorization is enforced in Convex actions | Internal/public action boundaries | Export inventory, source review, and direct-call denial tests where callable | PLANNED |
+| AUTH-11 | Authorization is enforced in Convex HTTP endpoints | Signed automation routes | Unsigned, bad-signature, stale, future, schema, and state rejection tests | PLANNED |
+| AUTH-12 | React visibility is not treated as authorization | UI plus Convex enforcement | Direct function/HTTP adversarial tests that bypass UI | PLANNED |
+| STATE-01 | Tool state and availability are server-owned | Tool lifecycle and availability functions | Soft-delete, conflict, current status, and no-client-boolean tests | PLANNED |
+| STATE-02 | Request/loan transitions are controlled and minimal | `pending`, `approved`, `declined`, `returned` validators and intent mutations | Full valid/invalid transition table tests | PLANNED |
+| STATE-03 | Invalid date ranges reject cleanly | UTC date parser and request mutation | Past start, malformed date, end-before-start, and overlap tests | PLANNED |
+
+## Borrow request notification workflow
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| N8N-B-01 | Export an importable borrow-request notification workflow | `n8n/workflows/borrow-request-notification.json` | JSON parse and fresh n8n import result with version | PLANNED |
+| N8N-B-02 | Trigger when a borrow request is created or changes status | Convex source events and webhook workflow | Creation, approve, decline, and return execution evidence | PLANNED |
+| N8N-B-03 | Convex calls the n8n webhook | Convex internal delivery action and configured webhook URL | Recorded signed request and successful n8n execution | PLANNED |
+| N8N-B-04 | n8n notifies the relevant user | Signed write-back and persisted in-app mock notification | Lender recipient test on create; borrower recipient tests on status changes | PLANNED |
+| N8N-B-05 | Notification path sends only required fields | Contract in `docs/architecture.md` and workflow mapping | Captured payload field inspection and no-owner-data test | PLANNED |
+| N8N-B-06 | Public app never receives listing-owner details | Public projection | Public query omission test and browser/network inspection | PLANNED |
+
+## Daily overdue reminder workflow
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| N8N-D-01 | Export an importable daily overdue reminder workflow | `n8n/workflows/daily-overdue-reminder.json` | JSON parse and fresh n8n import result with version | PLANNED |
+| N8N-D-02 | Workflow runs daily on a schedule | n8n schedule trigger configured for documented timezone | Imported node inspection and manual scheduled-path execution | PLANNED |
+| N8N-D-03 | Workflow gets overdue active loans from a Convex HTTP endpoint | Signed `POST /automation/overdue-loans` | Positive call plus fixtures excluding pending, returned, not-yet-due loans | PLANNED |
+| N8N-D-04 | Workflow sends a reminder to each borrower | Per-item processing and signed reminder write-back | Multi-loan execution with recipient-scoped notification checks | PLANNED |
+| N8N-D-05 | Workflow writes reminder status back to Convex | `POST /automation/overdue-reminders` and automation event | Success response and stored outcome inspection | PLANNED |
+
+## Integration security and reliability
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| SEC-01 | Convex-to-n8n payloads use HMAC SHA-256 with a shared secret | Signed-envelope code and n8n verification step | Known valid vector and tampered-body/header rejection | PLANNED |
+| SEC-02 | n8n verifies Convex signatures before processing | Borrow workflow verification before side effects | Valid and invalid manual workflow executions; no side effect on failure | PLANNED |
+| SEC-03 | n8n-to-Convex write-backs use HMAC SHA-256 | Workflow signing and Convex HTTP verification | Valid borrow/reminder write-back vectors | PLANNED |
+| SEC-04 | Convex verifies n8n signatures | Signed HTTP route helper | Unsigned, malformed, and wrong-secret tests | PLANNED |
+| SEC-05 | Timestamp is inside the signed envelope | Envelope contract and both implementations | Body/header equality tests and tamper rejection | PLANNED |
+| SEC-06 | Exact canonical string and clock window are documented | `docs/architecture.md`, signed-envelope protocol | Cross-implementation test vectors and README agreement review | PLANNED |
+| SEC-07 | Messages stale by more than 300 seconds reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds old | PLANNED |
+| SEC-08 | Messages more than 300 seconds in the future reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds future | PLANNED |
+| SEC-09 | Real secrets stay only in ignored `.env` files or n8n credentials | `.gitignore`, `.env.example`, Convex/n8n setup docs | Tracked-file and Git-history secret scans | PLANNED |
+| SEC-10 | Workflow JSON contains no serialized secret | Both workflow exports | Secret-pattern scan and manual credential-field inspection | PLANNED |
+| REL-01 | Reminder write-backs are idempotent under retry | Stable per-loan/day event ID, indexed automation event, atomic Convex mutation | Concurrent or repeated request test proving one notification and event | PLANNED |
+| REL-02 | Borrow notification write-backs are safe under retry | Stable source/write-back IDs and atomic Convex mutation | Repeated request test proving one notification and event | PLANNED |
+| REL-03 | Retries, an error workflow, or both are configured | n8n workflow settings/routes and `n8n/README.md` | Imported workflow inspection and forced failure execution | PLANNED |
+| REL-04 | Failures are visible in n8n and documented, not swallowed | n8n execution behavior and docs | Failed execution screenshot/trace or exact blocker; docs review | PLANNED |
+| OPT-01 | Recent automation activity on a loan | Optional UI only if core is complete | UI evidence if implemented | OPTIONAL, NONBLOCKING |
+
+## Repository and handover deliverables
+
+| ID | Requirement | Planned artifact | Required future evidence | Phase 1 state |
+|---|---|---|---|---|
+| DEL-01 | Application source code | `app/**`, `components/**`, `convex/**`, configuration | Tracked-file inspection, lint, typecheck, tests, and build | PLANNED |
+| DEL-02 | Borrow workflow at exact required path | `n8n/workflows/borrow-request-notification.json` | Existence, parse, import, and execution result | PLANNED |
+| DEL-03 | Daily workflow at exact required path | `n8n/workflows/daily-overdue-reminder.json` | Existence, parse, import, and execution result | PLANNED |
+| DEL-04 | Docker Compose configuration for n8n without embedded secrets | `docker-compose.yml` | `docker compose config`, startup, version, and secret scan | PLANNED |
+| DEL-05 | Placeholder-only environment example | `.env.example` | Placeholder inspection and secret scan | PLANNED |
+| DEL-06 | README has local setup | `README.md` | Clone-to-run test in a clean checkout | PLANNED |
+| DEL-07 | README lists environment variables | `README.md` | Cross-check against code and Compose references | PLANNED |
+| DEL-08 | README documents architecture | `README.md`, `docs/architecture.md` | Documentation review against implementation | PLANNED |
+| DEL-09 | README documents security and data minimization | `README.md`, `docs/architecture.md` | Documentation and projection review | PLANNED |
+| DEL-10 | README documents n8n import and setup | `README.md`, `n8n/README.md` | Fresh import following only documented steps | PLANNED |
+| DEL-11 | README lists verification commands | `README.md` | Commands run in clean checkout with recorded exit codes | PLANNED |
+| DEL-12 | Production changes are documented | `docs/production-notes.md` | Required topics review, including secret split/rotation and replay defense | PLANNED |
+| DEL-13 | Multi-agent process, decisions, factual skills, and evidence are documented | `docs/agent-process.md`, `.audit/lendloop-decisions.tsv` | Artifact review against commits and command evidence | PLANNED |
+| DEL-14 | Working public GitHub repository exists only for this take-home | Public repository URL and Git remote | Anonymous URL access, default-branch commit match, and visibility check | PLANNED |
+| DEL-15 | No client repository, code, data, token, or screenshot is used | Git history and tracked files | Provenance review and secret/content scans | PLANNED |
+
+## Final verification set
+
+The final gate must record commands, exit codes, and counts where available for:
+
+- dependency installation from the lockfile;
+- lint;
+- strict TypeScript checking;
+- automated behavior tests;
+- production build;
+- public and authenticated browser checks;
+- authorization denial checks;
+- both workflow JSON parse checks;
+- both workflow imports into the documented n8n version;
+- positive and negative HMAC checks in both directions;
+- 300-second boundary and 301-second stale/future rejection;
+- duplicate write-backs;
+- forced n8n failure visibility;
+- Docker Compose configuration and startup;
+- tracked-file, workflow-export, and Git-history secret scans;
+- clean-clone README execution;
+- public GitHub visibility and commit match.
