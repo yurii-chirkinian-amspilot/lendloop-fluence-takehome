@@ -1,0 +1,37 @@
+# Dependencies and builds
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Environment and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+
+# Convex local/deployment state
+.convex/
+
+# n8n runtime state
+.n8n/
+n8n-data/
+
+# Logs and editor/OS files
+*.log
+.DS_Store
+.idea/
+.vscode/
+
+# Test artifacts generated locally
+test-results/
+playwright-report/
+blob-report/
+
+# Agent runtime scratch and locally installed skills
+.pi/
+.agent-skills/
+.tmp/
