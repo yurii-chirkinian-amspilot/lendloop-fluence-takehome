@@ -14,7 +14,7 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | S-02 | TypeScript with strict boundary validation | TypeScript configuration, application and Convex source | Strict typecheck command and boundary tests | PASS |
 | S-03 | Clerk authentication | Clerk provider, middleware, sign-in route, Convex auth configuration, authenticated shell initialization | Sign-in trace, shell-before-protected-query trace, and unauthenticated denial tests | BLOCKED: LIVE CLERK/BROWSER |
 | S-04 | Convex data layer and backend logic | `convex/**` | Typecheck, behavior tests, and local query/mutation evidence | PASS |
-| S-05 | Self-hosted n8n through Docker Compose | `docker-compose.yml`, `n8n/**` | Fresh container startup, recorded n8n version, health/access evidence | PLANNED |
+| S-05 | Self-hosted n8n through Docker Compose | `docker-compose.yml`, `n8n/**` | Fresh container startup, recorded n8n version, health/access evidence | PASS |
 | PUB-01 | Public brand is `LendLoop` | Public App Router page | Browser screenshot or trace | BLOCKED: LIVE CLERK/BROWSER |
 | PUB-02 | Public page has a short tagline | Public App Router page | Browser screenshot or trace | BLOCKED: LIVE CLERK/BROWSER |
 | PUB-03 | Public read-only list comes from Convex and includes available tools | Public page and allowlisted public Convex query | Query behavior test plus browser evidence with fixture | BLOCKED: LIVE CLERK/BROWSER |
@@ -65,41 +65,41 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 
 | ID | Requirement | Planned artifact | Required future evidence | Current evidence state |
 |---|---|---|---|---|
-| N8N-B-01 | Export an importable borrow-request notification workflow | `n8n/workflows/borrow-request-notification.json` | JSON parse and fresh n8n import result with version | PLANNED |
-| N8N-B-02 | Trigger when a borrow request is created or changes status | Convex source events and webhook workflow | Creation, approve, decline, and return execution evidence | PLANNED |
-| N8N-B-03 | Convex calls the n8n webhook | Convex internal delivery action and configured webhook URL | Recorded signed request and successful n8n execution | PLANNED |
-| N8N-B-04 | n8n notifies the relevant user | Signed write-back and persisted in-app mock notification | Lender recipient test on create; borrower recipient tests on status changes | PLANNED |
-| N8N-B-05 | Notification path sends only required fields | Contract in `docs/architecture.md` and workflow mapping | Captured payload field inspection and no-owner-data test | PLANNED |
+| N8N-B-01 | Export an importable borrow-request notification workflow | `n8n/workflows/borrow-request-notification.json` | JSON parse and fresh n8n import result with version | PASS |
+| N8N-B-02 | Trigger when a borrow request is created or changes status | Convex source events and webhook workflow | Creation, approve, decline, and return execution evidence | PASS |
+| N8N-B-03 | Convex calls the n8n webhook | Convex internal delivery action and configured webhook URL | Recorded signed request and successful n8n execution | PASS (EXECUTABLE CONTRACT); HOSTED CONVEX-TO-REAL-N8N NOT RUN |
+| N8N-B-04 | n8n notifies the relevant user | Signed write-back and persisted in-app mock notification | Lender recipient test on create; borrower recipient tests on status changes | PASS |
+| N8N-B-05 | Notification path sends only required fields | Contract in `docs/architecture.md` and workflow mapping | Captured payload field inspection and no-owner-data test | PASS |
 | N8N-B-06 | Public app never receives listing-owner details | Public projection | Public query omission test and browser/network inspection | PLANNED |
 
 ## Daily overdue reminder workflow
 
 | ID | Requirement | Planned artifact | Required future evidence | Current evidence state |
 |---|---|---|---|---|
-| N8N-D-01 | Export an importable daily overdue reminder workflow | `n8n/workflows/daily-overdue-reminder.json` | JSON parse and fresh n8n import result with version | PLANNED |
-| N8N-D-02 | Workflow runs daily on a schedule | n8n schedule trigger configured for documented timezone | Imported node inspection and manual scheduled-path execution | PLANNED |
-| N8N-D-03 | Workflow gets overdue active loans from a Convex HTTP endpoint | Signed `POST /automation/overdue-loans` | Positive call plus fixtures excluding pending, returned, not-yet-due loans | PLANNED |
-| N8N-D-04 | Workflow sends a reminder to each borrower | Per-item processing and signed reminder write-back | Multi-loan execution with recipient-scoped notification checks | PLANNED |
-| N8N-D-05 | Workflow writes reminder status back to Convex | `POST /automation/overdue-reminders` and automation event | Success response and stored outcome inspection | PLANNED |
+| N8N-D-01 | Export an importable daily overdue reminder workflow | `n8n/workflows/daily-overdue-reminder.json` | JSON parse and fresh n8n import result with version | PASS |
+| N8N-D-02 | Workflow runs daily on a schedule | n8n schedule trigger configured for documented timezone | Imported node inspection and manual scheduled-path execution | PASS |
+| N8N-D-03 | Workflow gets overdue active loans from a Convex HTTP endpoint | Signed `POST /automation/overdue-loans` | Positive call plus fixtures excluding pending, returned, not-yet-due loans | PASS |
+| N8N-D-04 | Workflow sends a reminder to each borrower | Per-item processing and signed reminder write-back | Multi-loan execution with recipient-scoped notification checks | PASS |
+| N8N-D-05 | Workflow writes reminder status back to Convex | `POST /automation/overdue-reminders` and automation event | Success response and stored outcome inspection | PASS |
 
 ## Integration security and reliability
 
 | ID | Requirement | Planned artifact | Required future evidence | Current evidence state |
 |---|---|---|---|---|
-| SEC-01 | Convex-to-n8n payloads use HMAC SHA-256 with a shared secret | Signed-envelope code and n8n verification step | Known valid vector and tampered-body/header rejection | PLANNED |
-| SEC-02 | n8n verifies Convex signatures before processing | Borrow workflow verification before side effects | Valid and invalid manual workflow executions; no side effect on failure | PLANNED |
-| SEC-03 | n8n-to-Convex write-backs use HMAC SHA-256 | Workflow signing and Convex HTTP verification | Valid borrow/reminder write-back vectors | PLANNED |
+| SEC-01 | Convex-to-n8n payloads use HMAC SHA-256 with a shared secret | Signed-envelope code and n8n verification step | Known valid vector and tampered-body/header rejection | PASS |
+| SEC-02 | n8n verifies Convex signatures before processing | Borrow workflow verification before side effects | Valid and invalid manual workflow executions; no side effect on failure | PASS |
+| SEC-03 | n8n-to-Convex write-backs use HMAC SHA-256 | Workflow signing and Convex HTTP verification | Valid borrow/reminder write-back vectors | PASS |
 | SEC-04 | Convex verifies n8n signatures | Signed HTTP route helper | Unsigned, malformed, and wrong-secret tests | PASS |
-| SEC-05 | Timestamp is inside the signed envelope | Envelope contract and both implementations | Body/header equality tests and tamper rejection | PLANNED |
-| SEC-06 | Exact canonical string and clock window are documented | `docs/architecture.md`, signed-envelope protocol | Cross-implementation test vectors and README agreement review | PLANNED |
-| SEC-07 | Messages stale by more than 300 seconds reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds old | PLANNED |
-| SEC-08 | Messages more than 300 seconds in the future reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds future | PLANNED |
-| SEC-09 | Real secrets stay only in ignored `.env` files or n8n credentials | `.gitignore`, `.env.example`, Convex/n8n setup docs | Tracked-file and Git-history secret scans | PLANNED |
-| SEC-10 | Workflow JSON contains no serialized secret | Both workflow exports | Secret-pattern scan and manual credential-field inspection | PLANNED |
+| SEC-05 | Timestamp is inside the signed envelope | Envelope contract and both implementations | Body/header equality tests and tamper rejection | PASS |
+| SEC-06 | Exact canonical string and clock window are documented | `docs/architecture.md`, signed-envelope protocol | Cross-implementation test vectors and README agreement review | PASS |
+| SEC-07 | Messages stale by more than 300 seconds reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds old | PASS |
+| SEC-08 | Messages more than 300 seconds in the future reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds future | PASS |
+| SEC-09 | Real secrets stay only in ignored `.env` files or n8n credentials | `.gitignore`, `.env.example`, Convex/n8n setup docs | Tracked-file and Git-history secret scans | PASS |
+| SEC-10 | Workflow JSON contains no serialized secret | Both workflow exports | Secret-pattern scan and manual credential-field inspection | PASS |
 | REL-01 | Reminder write-backs are idempotent under retry | Server-derived per-loan/day event ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection; concurrent first calls create one notification/event; success then return then retry yields HTTP 200 duplicate; first invalid state reserves no ID | PASS |
 | REL-02 | Borrow notification write-backs are safe under retry | Server-derived source/write-back ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection plus repeated and concurrent calls proving one notification/event and safe duplicate response | PASS |
-| REL-03 | Retries, an error workflow, or both are configured | n8n workflow settings/routes and `n8n/README.md` | Imported workflow inspection and forced failure execution | PLANNED |
-| REL-04 | Failures are visible in n8n and documented, not swallowed | n8n execution behavior and docs | Failed execution screenshot/trace or exact blocker; docs review | PLANNED |
+| REL-03 | Retries, an error workflow, or both are configured | n8n workflow settings/routes and `n8n/README.md` | Imported workflow inspection and forced failure execution | PASS |
+| REL-04 | Failures are visible in n8n and documented, not swallowed | n8n execution behavior and docs | Failed execution screenshot/trace or exact blocker; docs review | PASS |
 | OPT-01 | Recent automation activity on a loan | Optional UI only if core is complete | UI evidence if implemented | OPTIONAL, NONBLOCKING |
 
 ## Repository and handover deliverables
@@ -107,15 +107,15 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | ID | Requirement | Planned artifact | Required future evidence | Current evidence state |
 |---|---|---|---|---|
 | DEL-01 | Application source code | `app/**`, `components/**`, `convex/**`, configuration | Tracked-file inspection, lint, typecheck, tests, and build | PLANNED |
-| DEL-02 | Borrow workflow at exact required path | `n8n/workflows/borrow-request-notification.json` | Existence, parse, import, and execution result | PLANNED |
-| DEL-03 | Daily workflow at exact required path | `n8n/workflows/daily-overdue-reminder.json` | Existence, parse, import, and execution result | PLANNED |
-| DEL-04 | Docker Compose configuration for n8n without embedded secrets | `docker-compose.yml` | `docker compose config`, startup, version, and secret scan | PLANNED |
+| DEL-02 | Borrow workflow at exact required path | `n8n/workflows/borrow-request-notification.json` | Existence, parse, import, and execution result | PASS |
+| DEL-03 | Daily workflow at exact required path | `n8n/workflows/daily-overdue-reminder.json` | Existence, parse, import, and execution result | PASS |
+| DEL-04 | Docker Compose configuration for n8n without embedded secrets | `docker-compose.yml` | `docker compose config`, startup, version, and secret scan | PASS |
 | DEL-05 | Placeholder-only environment example | `.env.example` | Placeholder inspection and secret scan | PLANNED |
 | DEL-06 | README has local setup | `README.md` | Clone-to-run test in a clean checkout | PLANNED |
 | DEL-07 | README lists environment variables | `README.md` | Cross-check against code and Compose references | PLANNED |
 | DEL-08 | README documents architecture | `README.md`, `docs/architecture.md` | Documentation review against implementation | PLANNED |
 | DEL-09 | README documents security and data minimization | `README.md`, `docs/architecture.md` | Documentation and projection review | PLANNED |
-| DEL-10 | README documents n8n import and setup | `README.md`, `n8n/README.md` | Fresh import following only documented steps | PLANNED |
+| DEL-10 | README documents n8n import and setup | `README.md`, `n8n/README.md` | Fresh import following only documented steps | PASS |
 | DEL-11 | README lists verification commands | `README.md` | Commands run in clean checkout with recorded exit codes | PLANNED |
 | DEL-12 | Production changes are documented | `docs/production-notes.md` | Required topics review, including secret split/rotation and replay defense | PLANNED |
 | DEL-13 | Multi-agent process, decisions, factual skills, and evidence are documented | `docs/agent-process.md`, `.audit/lendloop-decisions.tsv` | Artifact review against commits and command evidence | PLANNED |
