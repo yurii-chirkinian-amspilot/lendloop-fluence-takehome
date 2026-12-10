@@ -277,6 +277,8 @@ describe("signed automation HTTP routes", () => {
     const path = "/automation/overdue-loans";
     const eventId = `overdue-scan:${utcDateIn(0)}`;
     const now = Math.floor(Date.now() / 1000);
+    const safelyStaleTimestamp = now - 3600;
+    const safelyFutureTimestamp = now + 3600;
 
     expect((await t.fetch(path, { method: "GET" })).status).toBe(404);
     expect((await t.fetch(path, {
@@ -288,11 +290,15 @@ describe("signed automation HTTP routes", () => {
       signature: "v1=abc",
     }))).status).toBe(401);
     expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
-      timestamp: now - 301,
+      timestamp: safelyStaleTimestamp,
     }))).status).toBe(401);
     expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
-      timestamp: now + 301,
+      timestamp: safelyFutureTimestamp,
     }))).status).toBe(401);
+    expect(await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+    }))).toEqual({ events: [], notifications: [] });
 
     const compact = JSON.stringify({
       version: "1",
