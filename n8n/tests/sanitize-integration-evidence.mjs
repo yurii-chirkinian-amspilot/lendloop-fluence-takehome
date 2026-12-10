@@ -59,9 +59,12 @@ const status = (name) => caseByName(name).status;
 const summary = {
   runDateUtc: new Date().toISOString().slice(0, 10),
   contract: {
-    reapprovalBase: '5425adc77646cd9bedac476776fdc73c1504e6b4',
-    sha256: '23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6',
+    candidateReviewBase: 'f9d74e5ce96493596e56082cf0a89a63191ed2f1',
+    sha256: '197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32',
+    approvalStatus: 'pending PM reapproval',
     contentEncodingRule: 'Content-Encoding must be absent in both directions',
+    bodyBytesInclusive: [1, 65536],
+    verificationOrder: ['metadata', 'headers', 'freshness', 'configuration', 'body acquisition', 'body limit', 'hash and HMAC'],
   },
   n8n: {
     version: '3.5.6',

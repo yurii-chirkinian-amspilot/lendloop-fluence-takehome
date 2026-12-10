@@ -1,8 +1,14 @@
 {
   "workflowPath": "n8n/workflows/borrow-request-notification.json",
   "nodeName": "Verify Raw Event and Sign Write-back",
-  "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
+  "exportedNodeSourceSha256": "5689da709ef98ee9a7c41a048cfa5b10d4f637b3a57fb8ed7d835024e7af6b44",
   "controlledVerifierClock": true,
+  "missingConfigurationBoundary": {
+    "result": "rejected",
+    "rejectionCode": "LENDLOOP_REJECTED:AUTOMATION_NOT_CONFIGURED",
+    "rawBodyAccessor": "independent fail-if-called sentinel",
+    "rawBodyReads": 0
+  },
   "cases": [
     {
       "name": "past-exact-300",

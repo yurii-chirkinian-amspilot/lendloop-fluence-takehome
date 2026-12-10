@@ -118,11 +118,54 @@ for (const testCase of cases) {
   });
 }
 
+const missingConfigurationItem = {
+  json: {
+    headers: {
+      'content-type': 'application/json',
+      'x-lendloop-timestamp': String(receiverNowUnixSeconds),
+      'x-lendloop-event-id': 'borrow-event:missing-configuration:pending',
+      'x-lendloop-signature': `v1=${'0'.repeat(64)}`,
+    },
+    query: {},
+  },
+};
+let missingConfigurationBodyReads = 0;
+let missingConfigurationRejection = null;
+try {
+  await executeExportedNode.call(
+    {
+      helpers: {
+        async getBinaryDataBuffer() {
+          missingConfigurationBodyReads += 1;
+          throw new Error('FAIL_IF_CALLED_RAW_BODY_SENTINEL');
+        },
+      },
+    },
+    { first: () => missingConfigurationItem },
+    {},
+    Buffer,
+    restrictRequire,
+    ControlledDate,
+  );
+  assert.fail('missing configuration unexpectedly accepted');
+} catch (error) {
+  assert.ok(error instanceof Error);
+  missingConfigurationRejection = error.message;
+}
+assert.equal(missingConfigurationRejection, 'LENDLOOP_REJECTED:AUTOMATION_NOT_CONFIGURED');
+assert.equal(missingConfigurationBodyReads, 0);
+
 const summary = {
   workflowPath,
   nodeName,
   exportedNodeSourceSha256: sourceSha256,
   controlledVerifierClock: true,
+  missingConfigurationBoundary: {
+    result: 'rejected',
+    rejectionCode: missingConfigurationRejection,
+    rawBodyAccessor: 'independent fail-if-called sentinel',
+    rawBodyReads: missingConfigurationBodyReads,
+  },
   cases: results,
 };
 const outputIndex = process.argv.indexOf('--output');
