@@ -1,0 +1,712 @@
+import { defineTestApp } from "convex-test";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import * as automation from "../convex/automation";
+import {
+  borrowNotificationEventId,
+  canonicalString,
+  overdueReminderEventId,
+  sha256Hex,
+  signRawBody,
+  utf8,
+  verifyRawBodySignature,
+} from "../convex/automationSigning";
+import http from "../convex/http";
+import * as loans from "../convex/loans";
+import * as notifications from "../convex/notifications";
+import * as profiles from "../convex/profiles";
+import schema from "../convex/schema";
+import * as tools from "../convex/tools";
+
+const TEST_SECRET = "lendloop-test-secret";
+const app = defineTestApp({ schema }).defineModules({
+  automation,
+  http: { default: http },
+  loans,
+  notifications,
+  profiles,
+  tools,
+});
+type TestBackend = ReturnType<typeof app.createTest>;
+
+const listing = {
+  name: "Drill",
+  category: "Power tools",
+  condition: "good" as const,
+  description: "Demo drill.",
+};
+
+beforeAll(() => {
+  process.env.AUTOMATION_SHARED_SECRET = TEST_SECRET;
+});
+
+afterAll(() => {
+  delete process.env.AUTOMATION_SHARED_SECRET;
+  delete process.env.N8N_WEBHOOK_BASE_URL;
+});
+
+function utcDateIn(days: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
+async function ensureProfile(t: TestBackend, subject: string) {
+  return await t.withIdentity({ subject }).mutation(app.api.profiles.ensureCurrent, {});
+}
+
+async function createToolAndProfiles(t: TestBackend) {
+  const owner = await ensureProfile(t, "owner");
+  const borrower = await ensureProfile(t, "borrower");
+  const toolId = await t
+    .withIdentity({ subject: "owner" })
+    .mutation(app.api.tools.create, listing);
+  return { owner, borrower, toolId };
+}
+
+async function signedInit(
+  path: string,
+  type: string,
+  eventId: string,
+  payload: object,
+  options: {
+    timestamp?: number;
+    rawBody?: string;
+    signedRawBody?: string;
+    signature?: string;
+  } = {},
+): Promise<RequestInit> {
+  const timestamp = options.timestamp ?? Math.floor(Date.now() / 1000);
+  const rawBody = options.rawBody ?? JSON.stringify({
+    version: "1",
+    timestamp,
+    eventId,
+    type,
+    payload,
+  });
+  const signature = options.signature ?? await signRawBody(
+    TEST_SECRET,
+    String(timestamp),
+    eventId,
+    "POST",
+    path,
+    utf8(options.signedRawBody ?? rawBody),
+  );
+  return {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "X-LendLoop-Timestamp": String(timestamp),
+      "X-LendLoop-Event-Id": eventId,
+      "X-LendLoop-Signature": signature,
+    },
+    body: rawBody,
+  };
+}
+
+async function responseJson(response: Response): Promise<Record<string, unknown>> {
+  return await response.json() as Record<string, unknown>;
+}
+
+describe("automation signing", () => {
+  test("matches the approved fixed raw-body SHA-256, canonical string, and HMAC vector", async () => {
+    const rawBody = '{"version":"1","timestamp":1735689600,"eventId":"overdue-scan:2025-01-01","type":"overdue.scan.request","payload":{}}';
+    const hash = await sha256Hex(utf8(rawBody));
+    expect(utf8(rawBody)).toHaveLength(117);
+    expect(hash).toBe("e3a1ea2a6cf7d1884d316ce83f18831e25cd63687615d6d6700284edf1f8e9de");
+    expect(canonicalString(
+      "1735689600",
+      "overdue-scan:2025-01-01",
+      "POST",
+      "/automation/overdue-loans",
+      hash,
+    )).toBe(
+      "lendloop-v1\n1735689600\noverdue-scan:2025-01-01\nPOST\n/automation/overdue-loans\ne3a1ea2a6cf7d1884d316ce83f18831e25cd63687615d6d6700284edf1f8e9de",
+    );
+    expect(await signRawBody(
+      TEST_SECRET,
+      "1735689600",
+      "overdue-scan:2025-01-01",
+      "POST",
+      "/automation/overdue-loans",
+      utf8(rawBody),
+    )).toBe("v1=8348de5133c127eccd7c7c9277bed82e6b7913f1c0866f615d22a7e712ad04fd");
+  });
+
+  test("enforces strict headers, inclusive freshness, path binding, and raw bytes", async () => {
+    const now = 1_735_689_600;
+    const path = "/automation/overdue-loans";
+    const eventId = "overdue-scan:2025-01-01";
+    const raw = utf8("{\"payload\":{}}");
+    async function verify(timestamp: string, body = raw, signatureOverride?: string) {
+      const signature = signatureOverride ?? await signRawBody(
+        TEST_SECRET,
+        timestamp,
+        eventId,
+        "POST",
+        path,
+        raw,
+      );
+      return await verifyRawBodySignature(
+        TEST_SECRET,
+        { timestamp, eventId, signature },
+        "POST",
+        path,
+        body,
+        now,
+      );
+    }
+
+    await expect(verify(String(now - 300))).resolves.toMatchObject({ ok: true });
+    await expect(verify(String(now + 300))).resolves.toMatchObject({ ok: true });
+    await expect(verify(String(now - 301))).resolves.toEqual({ ok: false, code: "STALE_TIMESTAMP" });
+    await expect(verify(String(now + 301))).resolves.toEqual({ ok: false, code: "STALE_TIMESTAMP" });
+    await expect(verify("01735689600")).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+    await expect(verify(` ${now}`)).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+    await expect(verify(`+${now}`)).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+    await expect(verify(String(now), raw, "V1=" + "0".repeat(64))).resolves.toEqual({
+      ok: false,
+      code: "INVALID_HEADERS",
+    });
+    await expect(verify(String(now), raw, "v1=" + "0".repeat(64))).resolves.toEqual({
+      ok: false,
+      code: "INVALID_SIGNATURE",
+    });
+
+    const signed = await signRawBody(TEST_SECRET, String(now), eventId, "POST", path, raw);
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      { timestamp: String(now), eventId, signature: signed },
+      "POST",
+      path,
+      utf8("{ \"payload\": {} }"),
+      now,
+    )).resolves.toEqual({ ok: false, code: "INVALID_SIGNATURE" });
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      { timestamp: String(now), eventId, signature: signed },
+      "POST",
+      "/automation/overdue-reminders",
+      raw,
+      now,
+    )).resolves.toEqual({ ok: false, code: "INVALID_SIGNATURE" });
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      { timestamp: String(now), eventId: "bad\nevent", signature: signed },
+      "POST",
+      path,
+      raw,
+      now,
+    )).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      { timestamp: String(now), eventId: "", signature: signed },
+      "POST",
+      path,
+      raw,
+      now,
+    )).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      { timestamp: String(now), eventId: "x".repeat(201), signature: signed },
+      "POST",
+      path,
+      raw,
+      now,
+    )).resolves.toEqual({ ok: false, code: "INVALID_HEADERS" });
+  });
+});
+
+describe("signed automation HTTP routes", () => {
+  test("returns only server-derived overdue loan fields for a valid signed scan", async () => {
+    const t = app.createTest();
+    const { owner, borrower, toolId } = await createToolAndProfiles(t);
+    const overdueLoanId = await t.run(async (ctx) => await ctx.db.insert("loans", {
+      toolId,
+      ownerProfileId: owner.profileId,
+      borrowerProfileId: borrower.profileId,
+      startDate: utcDateIn(-4),
+      endDate: utcDateIn(-2),
+      status: "approved",
+      createdAt: 1,
+    }));
+    await t.run(async (ctx) => {
+      await ctx.db.insert("loans", {
+        toolId,
+        ownerProfileId: owner.profileId,
+        borrowerProfileId: borrower.profileId,
+        startDate: utcDateIn(1),
+        endDate: utcDateIn(2),
+        status: "approved",
+        createdAt: 2,
+      });
+      await ctx.db.insert("loans", {
+        toolId,
+        ownerProfileId: owner.profileId,
+        borrowerProfileId: borrower.profileId,
+        startDate: utcDateIn(-4),
+        endDate: utcDateIn(-2),
+        status: "returned",
+        createdAt: 3,
+        returnedAt: Date.now(),
+      });
+    });
+    const eventId = `overdue-scan:${utcDateIn(0)}`;
+    const response = await t.fetch(
+      "/automation/overdue-loans",
+      await signedInit(
+        "/automation/overdue-loans",
+        "overdue.scan.request",
+        eventId,
+        {},
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await responseJson(response)).toEqual({
+      loans: [{
+        loanId: overdueLoanId,
+        recipientProfileId: borrower.profileId,
+        toolName: listing.name,
+        endDate: utcDateIn(-2),
+      }],
+    });
+  });
+
+  test("rejects unsigned, malformed, stale, future, reserialized, and mismatched envelopes", async () => {
+    const t = app.createTest();
+    const path = "/automation/overdue-loans";
+    const eventId = `overdue-scan:${utcDateIn(0)}`;
+    const now = Math.floor(Date.now() / 1000);
+
+    expect((await t.fetch(path, { method: "GET" })).status).toBe(404);
+    expect((await t.fetch(path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+    })).status).toBe(401);
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      signature: "v1=abc",
+    }))).status).toBe(401);
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      timestamp: now - 301,
+    }))).status).toBe(401);
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      timestamp: now + 301,
+    }))).status).toBe(401);
+
+    const compact = JSON.stringify({
+      version: "1",
+      timestamp: now,
+      eventId,
+      type: "overdue.scan.request",
+      payload: {},
+    });
+    const pretty = JSON.stringify(JSON.parse(compact), null, 2);
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      timestamp: now,
+      rawBody: pretty,
+      signedRawBody: compact,
+    }))).status).toBe(401);
+
+    const wrongType = await signedInit(path, "wrong.type", eventId, {});
+    expect((await t.fetch(path, wrongType)).status).toBe(400);
+    const mismatchedBody = JSON.stringify({
+      version: "1",
+      timestamp: now,
+      eventId: "overdue-scan:other",
+      type: "overdue.scan.request",
+      payload: {},
+    });
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      timestamp: now,
+      rawBody: mismatchedBody,
+    }))).status).toBe(400);
+    const extraEnvelope = JSON.stringify({
+      version: "1",
+      timestamp: now,
+      eventId,
+      type: "overdue.scan.request",
+      payload: {},
+      extra: true,
+    });
+    expect((await t.fetch(path, await signedInit(path, "overdue.scan.request", eventId, {}, {
+      timestamp: now,
+      rawBody: extraEnvelope,
+    }))).status).toBe(400);
+    const extraPayload = await signedInit(path, "overdue.scan.request", eventId, { extra: true });
+    expect((await t.fetch(path, extraPayload)).status).toBe(400);
+    expect((await t.fetch(`${path}?query=forbidden`, await signedInit(
+      path,
+      "overdue.scan.request",
+      eventId,
+      {},
+    ))).status).toBe(400);
+    const wrongContentType = await signedInit(path, "overdue.scan.request", eventId, {});
+    (wrongContentType.headers as Record<string, string>)["Content-Type"] = "application/json; charset=utf-8";
+    expect((await t.fetch(path, wrongContentType)).status).toBe(400);
+  });
+
+  test("rejects a validly signed alternate borrow write-back ID before side effects", async () => {
+    const t = app.createTest();
+    const sourceEventId = "source-event";
+    const alternateId = "borrow-notification:alternate";
+    const response = await t.fetch(
+      "/automation/borrow-notifications",
+      await signedInit(
+        "/automation/borrow-notifications",
+        "borrow.notification.persist",
+        alternateId,
+        { sourceEventId },
+      ),
+    );
+
+    expect(response.status).toBe(400);
+    expect(await responseJson(response)).toEqual({ code: "EVENT_ID_MISMATCH" });
+    expect(await t.run(async (ctx) => await ctx.db.query("automationEvents").collect())).toEqual([]);
+    expect(await t.run(async (ctx) => await ctx.db.query("notifications").collect())).toEqual([]);
+
+    const reminderResponse = await t.fetch(
+      "/automation/overdue-reminders",
+      await signedInit(
+        "/automation/overdue-reminders",
+        "overdue.reminder.persist",
+        "overdue-reminder:alternate",
+        { loanId: "opaque-loan", reminderDate: utcDateIn(0) },
+      ),
+    );
+    expect(reminderResponse.status).toBe(400);
+    expect(await responseJson(reminderResponse)).toEqual({ code: "EVENT_ID_MISMATCH" });
+    expect(await t.run(async (ctx) => await ctx.db.query("automationEvents").collect())).toEqual([]);
+  });
+
+  test("persists one server-derived borrow notification under repeated and concurrent calls", async () => {
+    const t = app.createTest();
+    const { owner, toolId } = await createToolAndProfiles(t);
+    const loanId = await t.withIdentity({ subject: "borrower" }).mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+    });
+    const sourceEventId = automation.outboundBorrowEventId(loanId, "pending");
+    const eventId = borrowNotificationEventId(sourceEventId);
+    const call = async () => await t.fetch(
+      "/automation/borrow-notifications",
+      await signedInit(
+        "/automation/borrow-notifications",
+        "borrow.notification.persist",
+        eventId,
+        { sourceEventId },
+      ),
+    );
+
+    const responses = await Promise.all([call(), call(), call()]);
+    expect(responses.map((response) => response.status)).toEqual([200, 200, 200]);
+    const bodies = await Promise.all(responses.map(responseJson));
+    expect(bodies.filter((body) => body.duplicate === false)).toHaveLength(1);
+    expect(bodies.filter((body) => body.duplicate === true)).toHaveLength(2);
+    await t.withIdentity({ subject: "owner" }).mutation(app.api.loans.approve, { loanId });
+    expect(await responseJson(await call())).toEqual({ ok: true, duplicate: true });
+
+    const stored = await t.run(async (ctx) => ({
+      notifications: await ctx.db.query("notifications").collect(),
+      events: await ctx.db
+        .query("automationEvents")
+        .withIndex("by_event_id", (index) => index.eq("eventId", eventId))
+        .collect(),
+    }));
+    expect(stored.notifications).toHaveLength(1);
+    expect(stored.events).toHaveLength(1);
+    expect(stored.notifications[0]).toMatchObject({
+      recipientProfileId: owner.profileId,
+      loanId,
+      toolName: listing.name,
+      kind: "borrow_created",
+      eventId,
+    });
+  });
+
+  test("derives a status notification recipient and content from the stored source event", async () => {
+    const t = app.createTest();
+    const { borrower, toolId } = await createToolAndProfiles(t);
+    const loanId = await t.withIdentity({ subject: "borrower" }).mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+    });
+    await t.withIdentity({ subject: "owner" }).mutation(app.api.loans.approve, { loanId });
+    const sourceEventId = automation.outboundBorrowEventId(loanId, "approved");
+    const eventId = borrowNotificationEventId(sourceEventId);
+    const response = await t.fetch(
+      "/automation/borrow-notifications",
+      await signedInit(
+        "/automation/borrow-notifications",
+        "borrow.notification.persist",
+        eventId,
+        { sourceEventId },
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(await responseJson(response)).toEqual({ ok: true, duplicate: false });
+    expect(await t.run(async (ctx) => await ctx.db.query("notifications").collect()))
+      .toMatchObject([{
+        recipientProfileId: borrower.profileId,
+        loanId,
+        toolName: listing.name,
+        kind: "borrow_approved",
+        eventId,
+      }]);
+  });
+
+  test("leaves a missing-source borrow ID unreserved for a later valid first attempt", async () => {
+    const t = app.createTest();
+    const sourceEventId = "borrow-event:later:pending";
+    const eventId = borrowNotificationEventId(sourceEventId);
+    const call = async () => await t.fetch(
+      "/automation/borrow-notifications",
+      await signedInit(
+        "/automation/borrow-notifications",
+        "borrow.notification.persist",
+        eventId,
+        { sourceEventId },
+      ),
+    );
+
+    expect((await call()).status).toBe(404);
+    expect(await t.run(async (ctx) => await ctx.db.query("automationEvents").collect())).toEqual([]);
+  });
+
+  test("makes reminder success duplicate-first after return and invalid-first remains retryable", async () => {
+    const t = app.createTest();
+    const { owner, borrower, toolId } = await createToolAndProfiles(t);
+    const loanId = await t.run(async (ctx) => await ctx.db.insert("loans", {
+      toolId,
+      ownerProfileId: owner.profileId,
+      borrowerProfileId: borrower.profileId,
+      startDate: utcDateIn(-4),
+      endDate: utcDateIn(-2),
+      status: "returned",
+      createdAt: 1,
+      returnedAt: Date.now(),
+    }));
+    const reminderDate = utcDateIn(0);
+    const eventId = overdueReminderEventId(loanId, reminderDate);
+    const call = async () => await t.fetch(
+      "/automation/overdue-reminders",
+      await signedInit(
+        "/automation/overdue-reminders",
+        "overdue.reminder.persist",
+        eventId,
+        { loanId, reminderDate },
+      ),
+    );
+
+    expect((await call()).status).toBe(409);
+    expect(await t.run(async (ctx) => await ctx.db.query("automationEvents").collect())).toEqual([]);
+    expect(await t.run(async (ctx) => await ctx.db.query("notifications").collect())).toEqual([]);
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch("loans", loanId, { status: "approved", returnedAt: undefined });
+    });
+    const firstResponses = await Promise.all([call(), call()]);
+    expect(firstResponses.map((response) => response.status)).toEqual([200, 200]);
+    const firstBodies = await Promise.all(firstResponses.map(responseJson));
+    expect(firstBodies.filter((body) => body.duplicate === false)).toHaveLength(1);
+    expect(firstBodies.filter((body) => body.duplicate === true)).toHaveLength(1);
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch("loans", loanId, { status: "returned", returnedAt: Date.now() });
+    });
+    expect(await responseJson(await call())).toEqual({ ok: true, duplicate: true });
+    const stored = await t.run(async (ctx) => ({
+      notifications: await ctx.db.query("notifications").collect(),
+      events: await ctx.db
+        .query("automationEvents")
+        .withIndex("by_event_id", (index) => index.eq("eventId", eventId))
+        .collect(),
+    }));
+    expect(stored.notifications).toHaveLength(1);
+    expect(stored.events).toHaveLength(1);
+    expect(stored.notifications[0]).toMatchObject({
+      recipientProfileId: borrower.profileId,
+      kind: "overdue_reminder",
+      loanId,
+      eventId,
+    });
+  });
+});
+
+describe("loan automation events and delivery state", () => {
+  test("commits stable recipient-scoped source events for creation and each status transition", async () => {
+    const t = app.createTest();
+    const { owner, borrower, toolId } = await createToolAndProfiles(t);
+    const ownerActor = t.withIdentity({ subject: "owner" });
+    const borrowerActor = t.withIdentity({ subject: "borrower" });
+    const loanId = await borrowerActor.mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+    });
+    await ownerActor.mutation(app.api.loans.approve, { loanId });
+    await ownerActor.mutation(app.api.loans.markReturned, { loanId });
+    const declinedLoanId = await borrowerActor.mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(4),
+      endDate: utcDateIn(5),
+    });
+    await ownerActor.mutation(app.api.loans.decline, { loanId: declinedLoanId });
+
+    const events = await t.run(async (ctx) => await ctx.db.query("automationEvents").collect());
+    expect(events).toHaveLength(5);
+    expect(events).toEqual(expect.arrayContaining([
+      expect.objectContaining({
+        eventId: automation.outboundBorrowEventId(loanId, "pending"),
+        type: "borrow.request.created",
+        recipientProfileId: owner.profileId,
+        loanStatusSnapshot: "pending",
+        processingState: "pending",
+      }),
+      expect.objectContaining({
+        eventId: automation.outboundBorrowEventId(loanId, "approved"),
+        type: "borrow.request.status_changed",
+        recipientProfileId: borrower.profileId,
+        loanStatusSnapshot: "approved",
+      }),
+      expect.objectContaining({
+        eventId: automation.outboundBorrowEventId(loanId, "returned"),
+        recipientProfileId: borrower.profileId,
+        loanStatusSnapshot: "returned",
+      }),
+      expect.objectContaining({
+        eventId: automation.outboundBorrowEventId(declinedLoanId, "declined"),
+        recipientProfileId: borrower.profileId,
+        loanStatusSnapshot: "declined",
+      }),
+    ]));
+    expect(Object.keys(automation.borrowWebhookPayload({
+      loanId,
+      recipientProfileId: owner.profileId,
+      toolName: listing.name,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+      status: "pending",
+    })).sort()).toEqual([
+      "endDate",
+      "loanId",
+      "recipientProfileId",
+      "startDate",
+      "status",
+      "toolName",
+    ]);
+  });
+
+  test("sends the exact minimal signed envelope and records successful delivery", async () => {
+    const t = app.createTest();
+    const { owner, toolId } = await createToolAndProfiles(t);
+    const loanId = await t.withIdentity({ subject: "borrower" }).mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+    });
+    const eventId = automation.outboundBorrowEventId(loanId, "pending");
+    process.env.N8N_WEBHOOK_BASE_URL = "https://n8n.example/";
+    let captured: { url: string; init?: RequestInit } | undefined;
+    vi.stubGlobal("fetch", async (input: string | URL | Request, init?: RequestInit) => {
+      captured = { url: String(input), init };
+      return new Response(null, { status: 204 });
+    });
+
+    try {
+      await t.action(app.internal.automation.deliverBorrowEvent, { eventId });
+    } finally {
+      vi.unstubAllGlobals();
+      delete process.env.N8N_WEBHOOK_BASE_URL;
+    }
+
+    expect(captured?.url).toBe("https://n8n.example/webhook/lendloop-borrow-request");
+    const rawBody = String(captured?.init?.body);
+    const envelope = JSON.parse(rawBody) as Record<string, unknown>;
+    expect(Object.keys(envelope)).toEqual(["version", "timestamp", "eventId", "type", "payload"]);
+    expect(envelope).toMatchObject({
+      version: "1",
+      eventId,
+      type: "borrow.request.created",
+      payload: {
+        loanId,
+        recipientProfileId: owner.profileId,
+        toolName: listing.name,
+        startDate: utcDateIn(2),
+        endDate: utcDateIn(3),
+        status: "pending",
+      },
+    });
+    expect(Object.keys(envelope.payload as object)).toEqual([
+      "loanId",
+      "recipientProfileId",
+      "toolName",
+      "startDate",
+      "endDate",
+      "status",
+    ]);
+    const headers = new Headers(captured?.init?.headers);
+    await expect(verifyRawBodySignature(
+      TEST_SECRET,
+      {
+        timestamp: headers.get("X-LendLoop-Timestamp"),
+        eventId: headers.get("X-LendLoop-Event-Id"),
+        signature: headers.get("X-LendLoop-Signature"),
+      },
+      "POST",
+      "/webhook/lendloop-borrow-request",
+      utf8(rawBody),
+      envelope.timestamp as number,
+    )).resolves.toMatchObject({ ok: true, eventId });
+    const stored = await t.run(async (ctx) => await ctx.db
+      .query("automationEvents")
+      .withIndex("by_event_id", (index) => index.eq("eventId", eventId))
+      .first());
+    expect(stored).toMatchObject({
+      processingState: "succeeded",
+      attemptCount: 1,
+      outcome: "delivered",
+    });
+  });
+
+  test("records delivery failure without rolling back the loan and remains retryable", async () => {
+    const t = app.createTest();
+    const { toolId } = await createToolAndProfiles(t);
+    const loanId = await t.withIdentity({ subject: "borrower" }).mutation(app.api.loans.request, {
+      toolId,
+      startDate: utcDateIn(2),
+      endDate: utcDateIn(3),
+    });
+    const eventId = automation.outboundBorrowEventId(loanId, "pending");
+    process.env.N8N_WEBHOOK_BASE_URL = "https://unreachable.example";
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("simulated network failure");
+    });
+
+    vi.useFakeTimers();
+    try {
+      await t.finishAllScheduledFunctions(vi.runAllTimers);
+    } finally {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+      delete process.env.N8N_WEBHOOK_BASE_URL;
+    }
+
+    const stored = await t.run(async (ctx) => ({
+      loan: await ctx.db.get("loans", loanId),
+      event: await ctx.db
+        .query("automationEvents")
+        .withIndex("by_event_id", (index) => index.eq("eventId", eventId))
+        .first(),
+    }));
+    expect(stored.loan).toMatchObject({ status: "pending" });
+    expect(stored.event).toMatchObject({
+      processingState: "failed",
+      attemptCount: 3,
+      outcome: "network_error",
+    });
+  });
+});

@@ -77,6 +77,7 @@ export default defineSchema({
     loanId: v.optional(v.id("loans")),
     recipientProfileId: v.optional(v.id("profiles")),
     sourceEventId: v.optional(v.string()),
+    loanStatusSnapshot: v.optional(loanStatus),
     processingState: v.union(
       v.literal("pending"),
       v.literal("succeeded"),
@@ -84,6 +85,8 @@ export default defineSchema({
     ),
     createdAt: v.number(),
     processedAt: v.optional(v.number()),
+    lastAttemptAt: v.optional(v.number()),
+    attemptCount: v.optional(v.number()),
     outcome: v.optional(v.string()),
   }).index("by_event_id", ["eventId"]),
 });

@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type MutationCtx, type QueryCtx } from "./_generated/server";
 import { requireAdmin, requireProfile } from "./auth";
+import { storeOutboundBorrowEvent } from "./automation";
 import {
   conflictsWithApprovedLoan,
   currentUtcDate,
@@ -103,7 +104,7 @@ export const request = mutation({
       throw new ConvexError({ code: "DATE_CONFLICT" });
     }
 
-    return await ctx.db.insert("loans", {
+    const loanId = await ctx.db.insert("loans", {
       toolId,
       borrowerProfileId: borrower._id,
       ownerProfileId: tool.ownerProfileId,
@@ -112,6 +113,13 @@ export const request = mutation({
       status: "pending",
       createdAt: Date.now(),
     });
+    await storeOutboundBorrowEvent(
+      ctx,
+      loanId,
+      tool.ownerProfileId,
+      "pending",
+    );
+    return loanId;
   },
 });
 
@@ -145,6 +153,12 @@ export const approve = mutation({
       status: "approved",
       decidedAt: Date.now(),
     });
+    await storeOutboundBorrowEvent(
+      ctx,
+      loanId,
+      loan.borrowerProfileId,
+      "approved",
+    );
     return null;
   },
 });
@@ -168,6 +182,12 @@ export const decline = mutation({
       status: "declined",
       decidedAt: Date.now(),
     });
+    await storeOutboundBorrowEvent(
+      ctx,
+      loanId,
+      loan.borrowerProfileId,
+      "declined",
+    );
     return null;
   },
 });
@@ -191,6 +211,12 @@ export const markReturned = mutation({
       status: "returned",
       returnedAt: Date.now(),
     });
+    await storeOutboundBorrowEvent(
+      ctx,
+      loanId,
+      loan.borrowerProfileId,
+      "returned",
+    );
     return null;
   },
 });

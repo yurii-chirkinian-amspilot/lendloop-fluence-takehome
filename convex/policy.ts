@@ -66,7 +66,7 @@ export type DateRangeValidation =
   | { ok: true }
   | { ok: false; code: "INVALID_DATE" | "START_IN_PAST" | "END_BEFORE_START" };
 
-function isUtcCalendarDate(value: string): boolean {
+export function isUtcCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return false;
   }
