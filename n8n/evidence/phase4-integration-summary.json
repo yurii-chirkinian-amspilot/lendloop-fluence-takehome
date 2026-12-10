@@ -1,0 +1,63 @@
+{
+  "runDateUtc": "2026-12-10",
+  "contract": {
+    "commit": "2b6c90a508c7c780cc5be2251fc8999bc834fe15",
+    "sha256": "08b3c4091b400918ad736f0c4f3a874b0d430ef9179e692ddbf3d2c348bcf0b3"
+  },
+  "n8n": {
+    "version": "3.5.6",
+    "imageDigest": "sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03",
+    "freshVolumeImport": "PASS",
+    "workflowsImported": 2,
+    "workflowsPublished": 2
+  },
+  "borrowCases": {
+    "positive": 200,
+    "duplicate": 200,
+    "badSignature": 500,
+    "stale301Seconds": 500,
+    "future301Seconds": 500,
+    "unsigned": 500,
+    "malformedJson": 422,
+    "badType": 500,
+    "extraPayloadField": 500,
+    "wrongPath": 404,
+    "queryString": 500,
+    "nonExactContentType": 500,
+    "retryThenSuccess": 200,
+    "terminalNon2xx": 500,
+    "effectsAfterAllRejectedCases": 2,
+    "expectedEffectIds": [
+      "borrow-notification:borrow-event:loan-fixture-1:pending",
+      "borrow-notification:borrow-event:loan-retry-twice:pending"
+    ]
+  },
+  "dailyCases": {
+    "successExit": 0,
+    "duplicateExit": 0,
+    "terminalFailureExit": 1,
+    "scanFirstRunAttempts": 2,
+    "reminderFirstRunAttempts": 3,
+    "terminalReminderAttempts": 3,
+    "reminderEffects": ["overdue-reminder:loan-overdue-1:2026-12-10"]
+  },
+  "visibility": {
+    "dailyExecutionRows": { "success": 2, "error": 1 },
+    "webhookTerminalFailureInN8nLogs": true,
+    "secretFoundInLogsOrExecutionData": false,
+    "signatureFoundInLogs": false
+  },
+  "rawCaptures": [
+    { "path": "n8n/evidence/raw/borrow-positive.json", "bytes": 289, "sha256": "5eb6082af551c9baa904a306fdee235a5819741b6bf98385d66b50eadec93d1b" },
+    { "path": "n8n/evidence/raw/borrow-malformed.json", "bytes": 11, "sha256": "dcf58d6c8a2d9f3fff0ffea121b5c562ce793941122f801eb031a3d7d82f7ef7" },
+    { "path": "n8n/evidence/raw/overdue-scan.json", "bytes": 117, "sha256": "057c0afbc4849ace1dacc85a0bf91c204bb9fd4d4d55c70c6d1165605caf7c9b" },
+    { "path": "n8n/evidence/raw/overdue-reminder.json", "bytes": 193, "sha256": "bf75cd87296336b793a7f9e35c5af16808a2c6eb7a6927f01705e1192fde053a" },
+    { "path": "n8n/evidence/raw/borrow-writeback.json", "bytes": 209, "sha256": "27fce06474dae5cd2f88684730014347c61bf9fb3ce46dfdad19a8c5706a5755" }
+  ],
+  "claims": {
+    "liveConvex": false,
+    "liveClerk": false,
+    "productionDeployment": false,
+    "executionTarget": "test-only mock Convex HTTP boundary"
+  }
+}

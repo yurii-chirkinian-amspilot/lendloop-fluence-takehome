@@ -2,7 +2,7 @@
 
 A small Fluence take-home project: a neighborhood tool-lending board built with Next.js App Router, strict TypeScript, Clerk, Convex, and self-hosted n8n.
 
-The assignment source of truth is [`docs/master-brief.md`](docs/master-brief.md). The application includes the public catalog, Clerk/Convex authenticated dashboard, owner-scoped listing management, controlled borrowing transitions, admin operations, a recipient-scoped mock-notification view, and the signed Convex automation contract. The n8n workflow exports remain a separate gated implementation.
+The assignment source of truth is [`docs/master-brief.md`](docs/master-brief.md). The application includes the public catalog, Clerk/Convex authenticated dashboard, owner-scoped listing management, controlled borrowing transitions, admin operations, a recipient-scoped mock-notification view, the signed Convex automation contract, and two importable self-hosted n8n workflows.
 
 ## Local backend setup
 
@@ -23,11 +23,19 @@ Configure Clerk to issue the Convex JWT template, then replace `<issuer>` with t
 
 Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration; `.env.example` contains placeholders. `AUTOMATION_SHARED_SECRET` and `N8N_WEBHOOK_BASE_URL` must be set in the selected Convex backend environment, not only in `.env.local`.
 
-## Automation backend contract
+## Automation and n8n
 
 Convex exposes signed `POST` routes at `/automation/overdue-loans`, `/automation/borrow-notifications`, and `/automation/overdue-reminders`. Loan creation and each successful status transition atomically store a stable outbound event before scheduling signed delivery to `/webhook/lendloop-borrow-request` under `N8N_WEBHOOK_BASE_URL`. Failed deliveries remain in `automationEvents` with a narrow outcome and bounded retry count; they do not roll back the loan.
 
-The exact raw-body canonicalization, headers, schemas, derived event IDs, responses, fixed vector, and n8n implementation notes are published in [`orchestration/handoffs/developer-phase4-automation-contract.md`](orchestration/handoffs/developer-phase4-automation-contract.md). Convex derives notification recipients and display content from stored records. n8n never supplies an authoritative recipient, status, message, or tool name.
+The exact raw-body canonicalization, headers, schemas, derived event IDs, responses, and fixed vector are published in [`orchestration/handoffs/developer-phase4-automation-contract.md`](orchestration/handoffs/developer-phase4-automation-contract.md). Convex derives notification recipients and display content from stored records. n8n never supplies an authoritative recipient, status, message, or tool name.
+
+Docker Compose pins self-hosted n8n 3.5.6 by image digest. After creating an ignored `.env` from `.env.example`, start it with:
+
+```bash
+docker compose --env-file .env up -d n8n
+```
+
+Import, publish, environment, raw-body, retry, manual-execution, and test instructions are in [`n8n/README.md`](n8n/README.md). The workflow verification evidence uses a test-only mock Convex HTTP boundary and does not claim a live Clerk/Convex integration or production deployment.
 
 The authenticated dashboard shell calls the no-argument `profiles.ensureCurrent` mutation after Clerk authentication and waits for it before protected queries. No profile subject, role, trusted flag, tool owner, loan status, or availability value comes from browser authority.
 
@@ -64,6 +72,9 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+node n8n/tests/static-check.mjs
+bash n8n/tests/version-check.sh
+bash n8n/tests/run-docker-integration.sh
 ```
 
-The Convex behavior suite covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, authenticated catalog authorization, derived availability, and the exact two-field public projection.
+The Convex behavior suite covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, authenticated catalog authorization, derived availability, and the exact two-field public projection. The Docker integration starts from a fresh isolated n8n volume and uses only generated test secrets plus a local mock Convex boundary.
