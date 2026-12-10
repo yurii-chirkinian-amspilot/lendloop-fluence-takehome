@@ -136,3 +136,57 @@ Therefore the visual public page, Clerk redirect/session, browser CRUD/filter/My
 ## Retest required
 
 After QA-3-01 is fixed, repeat the temporary current-loan/future-range check and run `npm ci`, lint, strict typecheck, all tests, build, audit, and anonymous Convex consistency. With valid development Clerk/Convex prerequisites, execute the full manual browser plan and attach genuine screenshots or traces before changing browser-dependent rows to PASS.
+
+## Focused retest — QA-3-01
+
+- Date: 2026-12-10 UTC
+- Fix commits: `e5b5c62` and handoff `a9b0681`
+- Executable Phase 3 code gate: **PASS**
+- Live Clerk/browser status: **BLOCKED** by external prerequisites
+
+This section is append-only retest evidence. The original result and finding above remain unchanged as the historical result for commits `218b8b1`, `1f13243`, and `0290112`; the focused disposition below supersedes QA-3-01 for the tested fix commits only.
+
+### Finding disposition
+
+**QA-3-01: CLOSED for the executable code gate.** `app/dashboard/page.tsx` now calls `showRequestForm(tool)`, whose policy shows the request form for every non-owned active catalog tool regardless of current availability. Convex remains authoritative for the submitted `toolId`, `startDate`, and `endDate`.
+
+Independent temporary behavior tests proved all four visibility combinations: non-owned available and unavailable tools show the form; owned available and unavailable tools hide it. A second temporary test created an approved loan active today, confirmed the catalog reported `available: false`, confirmed an inclusive overlapping request returned `DATE_CONFLICT`, and confirmed a request beginning the day after the loan ended succeeded. Both temporary tests passed and the temporary file was removed.
+
+Request wiring was independently inspected: the page imports and invokes the visibility policy, renders `RequestForm` with the catalog tool, binds required bounded date inputs, submits exactly `{ toolId: tool.toolId, startDate, endDate }` through `api.loans.request`, and retains the “Request to borrow” action. Responsive source checks confirmed the auto-fit 15 rem grid, 760 px breakpoint, and stacked mobile navigation. These are source constraints, not a live viewport claim.
+
+### Focused command evidence
+
+| Check | Result |
+|---|---|
+| Exact identity | PASS; HEAD `a9b0681796847298052ae972ee9c92d27cac583f`, with `e5b5c62` and `a9b0681` ancestry checks exit 0 |
+| `npm ci` | PASS, exit 0; 513 packages added, 514 audited, 0 vulnerabilities |
+| `npm run lint` | PASS, exit 0 |
+| `npm run typecheck` | PASS, exit 0 |
+| `npm test` | PASS, exit 0; 2 files, 20/20 tests |
+| Retained regression | PASS; focused Vitest run, 1 passed and 8 skipped |
+| Independent temporary QA-3-01 suite | PASS; 2/2 tests, then removed |
+| Focused request/responsive source checks | PASS; 11/11 assertions |
+| `npm run build` | PASS, exit 0; all nine App Router routes and proxy compiled |
+| `npm audit --audit-level=high` | PASS, exit 0; 0 vulnerabilities |
+| Anonymous Convex push/codegen | PASS; disposable init, placeholder backend issuer, and `dev --once` all exit 0; all nine indexes added |
+| Generated consistency | PASS; all five generated SHA-256 values were unchanged |
+| Secret scans | PASS; zero tracked and all-history real-key-pattern matches |
+| Residue checks | PASS; no `.env`, `.env.local`, `.convex`, `CLAUDE.md`, or SQLite residue after cleanup |
+| Diff/scope checks | PASS; fix diff has no whitespace error, no Convex/dependency changes, original QA report was unchanged before this retest, and no temporary test remains |
+
+### Focused coverage update
+
+| Path | Retest status | Evidence |
+|---|---|---|
+| Retained TDD visibility regression | PASS | Committed focused test passes |
+| Unavailable today, future nonconflicting request | PASS | Independent catalog plus mutation test |
+| Inclusive overlap rejection | PASS | Independent request returned `DATE_CONFLICT` |
+| Own-tool form hiding | PASS | Independent available/unavailable ownership matrix |
+| Request form and mutation wiring | PASS | 8 focused source assertions plus successful typecheck/build |
+| Responsive source constraints | PASS | Grid, breakpoint, and mobile navigation assertions |
+| Full Phase 3 automated regression | PASS | 20/20 committed tests; lint, typecheck, build, audit all pass |
+| Anonymous Convex consistency | PASS | Push succeeded; generated files byte-identical |
+| Live Clerk sign-in and browser rendering | **BLOCKED** | All Clerk/Convex provider variables remain missing; Playwright, Puppeteer, Chromium, and Chrome remain unavailable |
+| Live desktop/mobile usability and screenshots | **BLOCKED** | No valid provider-backed browser runtime; no screenshot or browser PASS claimed |
+
+No new executable defect was found in the focused retest. The full manual browser plan above remains required when valid development Clerk/Convex credentials and a browser runtime are supplied.
