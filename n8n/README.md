@@ -23,7 +23,7 @@ Webhook `2.3` with **Raw Body** enabled exposes `req.rawBody` as binary data. Th
 
 n8n's HTTP boundary parses `application/json` before starting the workflow. Therefore malformed JSON is rejected by n8n itself with HTTP 422 and no execution or side effect. For parseable JSON, the workflow verifies raw-byte HMAC and freshness before its own `JSON.parse` and before any Convex call. The deterministic focused test executes the actual exported Code-node source at controlled receiver deltas of exactly ±300 and ±301 seconds. The Docker harness separately uses sender offsets of ±3600 seconds only as safely beyond-window network rejection evidence; it makes no receiver-observed boundary claim.
 
-HTTP Request `4.5` is configured with body type **Raw**, `Content-Type: application/json`, and `body = {{ $json.rawBody }}`. The mock boundary captured the exact transmitted bytes and independently verified every outbound signature.
+HTTP Request `4.5` is configured with body type **Raw**, `Content-Type: application/json`, and `body = {{ $json.body }}`. The signing Code nodes place the exact serialized request body in that field; the mock boundary captured the transmitted bytes and independently verified every outbound signature.
 
 ## Environment
 
