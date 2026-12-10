@@ -32,7 +32,7 @@ const envelope = (eventId, timestamp = Math.floor(Date.now() / 1000), overrides 
   ...overrides,
 });
 
-const send = async ({ name, eventId, timestamp, body, path = '/webhook/lendloop-borrow-request', signedPath = path, signatureValue, headers = {}, query = '' }) => {
+const send = async ({ name, eventId, timestamp, body, path = '/webhook/lendloop-borrow-request', signedPath = path, signatureValue, headers = {}, query = '', senderTimestampOffsetSeconds = null }) => {
   const rawBody = typeof body === 'string' ? body : JSON.stringify(body);
   const effectiveTimestamp = timestamp ?? (typeof body === 'object' ? body.timestamp : Math.floor(Date.now() / 1000));
   const requestHeaders = {
@@ -45,7 +45,7 @@ const send = async ({ name, eventId, timestamp, body, path = '/webhook/lendloop-
   const response = await fetch(`${n8nBase}${path}${query}`, { method: 'POST', headers: requestHeaders, body: rawBody, signal: AbortSignal.timeout(15000) });
   const responseText = await response.text();
   if (evidenceDir) writeFileSync(join(evidenceDir, 'incoming', `${name}.bin`), rawBody);
-  return { name, status: response.status, responseBodySha256: createHash('sha256').update(responseText).digest('hex'), requestByteLength: Buffer.byteLength(rawBody), requestBodySha256: createHash('sha256').update(rawBody).digest('hex') };
+  return { name, status: response.status, senderTimestampOffsetSeconds, responseBodySha256: createHash('sha256').update(responseText).digest('hex'), requestByteLength: Buffer.byteLength(rawBody), requestBodySha256: createHash('sha256').update(rawBody).digest('hex') };
 };
 
 const results = [];
@@ -59,8 +59,11 @@ results.push(await send({ name: 'duplicate', eventId: positiveId, timestamp: now
 assert.equal(results.at(-1).status, 200);
 
 results.push(await send({ name: 'bad-signature', eventId: positiveId, timestamp: now, body: positiveBody, signatureValue: `v1=${'0'.repeat(64)}` }));
-results.push(await send({ name: 'stale', eventId: 'borrow-event:loan-stale:pending', timestamp: now - 301, body: envelope('borrow-event:loan-stale:pending', now - 301) }));
-results.push(await send({ name: 'future', eventId: 'borrow-event:loan-future:pending', timestamp: now + 301, body: envelope('borrow-event:loan-future:pending', now + 301) }));
+const safelyBeyondWindowSeconds = 3600;
+const pastBeyondId = 'borrow-event:loan-past-beyond-window:pending';
+results.push(await send({ name: 'past-beyond-window', eventId: pastBeyondId, timestamp: now - safelyBeyondWindowSeconds, body: envelope(pastBeyondId, now - safelyBeyondWindowSeconds), senderTimestampOffsetSeconds: -safelyBeyondWindowSeconds }));
+const futureBeyondId = 'borrow-event:loan-future-beyond-window:pending';
+results.push(await send({ name: 'future-beyond-window', eventId: futureBeyondId, timestamp: now + safelyBeyondWindowSeconds, body: envelope(futureBeyondId, now + safelyBeyondWindowSeconds), senderTimestampOffsetSeconds: safelyBeyondWindowSeconds }));
 
 const unsignedBody = JSON.stringify(envelope('borrow-event:loan-unsigned:pending', now));
 const unsignedResponse = await fetch(`${n8nBase}/webhook/lendloop-borrow-request`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: unsignedBody });
@@ -80,7 +83,8 @@ results.push(await send({ name: 'content-type-charset', eventId: 'borrow-event:l
 for (const result of results.filter((entry) => !['positive', 'duplicate'].includes(entry.name))) assert.ok(result.status >= 400, `${result.name} unexpectedly returned ${result.status}`);
 
 const retryId = 'borrow-event:loan-retry-twice:pending';
-results.push(await send({ name: 'retry-success', eventId: retryId, timestamp: Math.floor(Date.now() / 1000), body: envelope(retryId, Math.floor(Date.now() / 1000)) }));
+const retryTimestamp = Math.floor(Date.now() / 1000);
+results.push(await send({ name: 'retry-success', eventId: retryId, timestamp: retryTimestamp, body: envelope(retryId, retryTimestamp) }));
 assert.equal(results.at(-1).status, 200);
 const terminalTimestamp = Math.floor(Date.now() / 1000);
 const terminalId = 'borrow-event:loan-terminal-failure:pending';
@@ -94,14 +98,27 @@ assert.deepEqual(state.borrowEffects, [
   `borrow-notification:${positiveId}`,
   `borrow-notification:${retryId}`,
 ]);
-const rejectedNames = ['bad-signature', 'stale', 'future', 'unsigned', 'malformed-json', 'bad-type', 'extra-payload', 'wrong-path', 'query-string', 'content-type-charset'];
+const rejectedNames = ['bad-signature', 'past-beyond-window', 'future-beyond-window', 'unsigned', 'malformed-json', 'bad-type', 'extra-payload', 'wrong-path', 'query-string', 'content-type-charset'];
 assert.ok(rejectedNames.every((name) => results.find((result) => result.name === name).status >= 400));
 const borrowRequests = state.requests.filter((request) => request.path === '/automation/borrow-notifications');
 assert.equal(borrowRequests.length, 8);
 assert.ok(borrowRequests.every((request) => request.signatureValid));
 assert.equal(borrowRequests.filter((request) => request.eventId === `borrow-notification:${retryId}`).length, 3);
 assert.equal(borrowRequests.filter((request) => request.eventId === `borrow-notification:${terminalId}`).length, 3);
+assert.equal(borrowRequests.filter((request) => request.eventId === `borrow-notification:${futureBeyondId}`).length, 0);
+assert.equal(borrowRequests.filter((request) => request.eventId === `borrow-notification:${pastBeyondId}`).length, 0);
 
-const summary = { cases: results, borrowEffects: state.borrowEffects, outboundBorrowRequests: borrowRequests };
+const summary = {
+  networkFreshnessEvidence: {
+    purpose: 'safely beyond-window rejection only; exact 300/301 boundaries are proven by freshness-boundary.mjs',
+    senderOffsetsSeconds: [-safelyBeyondWindowSeconds, safelyBeyondWindowSeconds],
+    receiverObservedOffsetsClaimed: false,
+    unintendedFutureEffects: 0,
+    unintendedPastEffects: 0,
+  },
+  cases: results,
+  borrowEffects: state.borrowEffects,
+  outboundBorrowRequests: borrowRequests,
+};
 if (evidenceDir) writeFileSync(join(evidenceDir, 'borrow-summary.json'), JSON.stringify(summary, null, 2) + '\n');
 console.log(JSON.stringify(summary, null, 2));

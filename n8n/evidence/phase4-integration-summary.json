@@ -1,8 +1,9 @@
 {
   "runDateUtc": "2026-12-10",
   "contract": {
-    "commit": "2b6c90a508c7c780cc5be2251fc8999bc834fe15",
-    "sha256": "08b3c4091b400918ad736f0c4f3a874b0d430ef9179e692ddbf3d2c348bcf0b3"
+    "reapprovalBase": "5425adc77646cd9bedac476776fdc73c1504e6b4",
+    "sha256": "23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6",
+    "contentEncodingRule": "Content-Encoding must be absent in both directions"
   },
   "n8n": {
     "version": "3.5.6",
@@ -11,12 +12,76 @@
     "workflowsImported": 2,
     "workflowsPublished": 2
   },
-  "borrowCases": {
+  "deterministicFreshnessBoundary": {
+    "workflowPath": "n8n/workflows/borrow-request-notification.json",
+    "nodeName": "Verify Raw Event and Sign Write-back",
+    "exportedNodeSourceSha256": "b0652b937908450b24e1e7f3aa0e9f9f4f853b01266bc86eb6239399808c0259",
+    "controlledVerifierClock": true,
+    "cases": [
+      {
+        "name": "past-exact-300",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689300,
+        "receiverObservedDeltaSeconds": 300,
+        "expected": "accepted",
+        "result": "accepted",
+        "rejectionCode": null,
+        "downstreamEffects": 1,
+        "rawBodyBytes": 305,
+        "rawBodySha256": "860b224ee80503aa702e67a0f1c84795a6cfb52131b29f1e0c934d7d5d26553f"
+      },
+      {
+        "name": "future-exact-300",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689900,
+        "receiverObservedDeltaSeconds": -300,
+        "expected": "accepted",
+        "result": "accepted",
+        "rejectionCode": null,
+        "downstreamEffects": 1,
+        "rawBodyBytes": 309,
+        "rawBodySha256": "751cde8cf79d7a3b8549be69bb4ea7fa7bb103ca2020369b11a5638857c6a5c6"
+      },
+      {
+        "name": "past-exact-301",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689299,
+        "receiverObservedDeltaSeconds": 301,
+        "expected": "rejected",
+        "result": "rejected",
+        "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+        "downstreamEffects": 0,
+        "rawBodyBytes": 305,
+        "rawBodySha256": "9d889292d0a4d83ff7955001982c4ad2445361a3930c9ee16b1e7190ab2e5a84"
+      },
+      {
+        "name": "future-exact-301",
+        "receiverNowUnixSeconds": 1735689600,
+        "senderTimestampUnixSeconds": 1735689901,
+        "receiverObservedDeltaSeconds": -301,
+        "expected": "rejected",
+        "result": "rejected",
+        "rejectionCode": "LENDLOOP_REJECTED:STALE_TIMESTAMP",
+        "downstreamEffects": 0,
+        "rawBodyBytes": 309,
+        "rawBodySha256": "13de2bfecf6bb8799fe1f32adf45c9a23de928651abc16e5854f65b759bf202d"
+      }
+    ]
+  },
+  "dockerBorrowCases": {
     "positive": 200,
     "duplicate": 200,
     "badSignature": 500,
-    "stale301Seconds": 500,
-    "future301Seconds": 500,
+    "pastBeyondWindow": {
+      "status": 500,
+      "senderTimestampOffsetSeconds": -3600,
+      "receiverObservedOffsetClaimed": false
+    },
+    "futureBeyondWindow": {
+      "status": 500,
+      "senderTimestampOffsetSeconds": 3600,
+      "receiverObservedOffsetClaimed": false
+    },
     "unsigned": 500,
     "malformedJson": 422,
     "badType": 500,
@@ -26,11 +91,13 @@
     "nonExactContentType": 500,
     "retryThenSuccess": 200,
     "terminalNon2xx": 500,
-    "effectsAfterAllRejectedCases": 2,
+    "unintendedPastEffectCount": 0,
+    "unintendedFutureEffectCount": 0,
     "expectedEffectIds": [
       "borrow-notification:borrow-event:loan-fixture-1:pending",
       "borrow-notification:borrow-event:loan-retry-twice:pending"
-    ]
+    ],
+    "outboundWritebackAttempts": 8
   },
   "dailyCases": {
     "successExit": 0,
@@ -39,20 +106,51 @@
     "scanFirstRunAttempts": 2,
     "reminderFirstRunAttempts": 3,
     "terminalReminderAttempts": 3,
-    "reminderEffects": ["overdue-reminder:loan-overdue-1:2026-12-10"]
+    "reminderEffects": [
+      "overdue-reminder:loan-overdue-1:2026-12-10"
+    ]
   },
   "visibility": {
-    "dailyExecutionRows": { "success": 2, "error": 1 },
+    "dailyExecutionRows": {
+      "success": 2,
+      "error": 1
+    },
     "webhookTerminalFailureInN8nLogs": true,
     "secretFoundInLogsOrExecutionData": false,
     "signatureFoundInLogs": false
   },
+  "cleanup": {
+    "composeContainers": 0,
+    "composeVolumes": 0,
+    "composeNetworks": 0,
+    "mockListeners": 0
+  },
   "rawCaptures": [
-    { "path": "n8n/evidence/raw/borrow-positive.json", "bytes": 289, "sha256": "5eb6082af551c9baa904a306fdee235a5819741b6bf98385d66b50eadec93d1b" },
-    { "path": "n8n/evidence/raw/borrow-malformed.json", "bytes": 11, "sha256": "dcf58d6c8a2d9f3fff0ffea121b5c562ce793941122f801eb031a3d7d82f7ef7" },
-    { "path": "n8n/evidence/raw/overdue-scan.json", "bytes": 117, "sha256": "057c0afbc4849ace1dacc85a0bf91c204bb9fd4d4d55c70c6d1165605caf7c9b" },
-    { "path": "n8n/evidence/raw/overdue-reminder.json", "bytes": 193, "sha256": "bf75cd87296336b793a7f9e35c5af16808a2c6eb7a6927f01705e1192fde053a" },
-    { "path": "n8n/evidence/raw/borrow-writeback.json", "bytes": 209, "sha256": "27fce06474dae5cd2f88684730014347c61bf9fb3ce46dfdad19a8c5706a5755" }
+    {
+      "path": "n8n/evidence/raw/borrow-positive.json",
+      "bytes": 289,
+      "sha256": "9d40293cbe3ffa73bc313a70f80b29f244131374011ce9ea14773eed3a078b14"
+    },
+    {
+      "path": "n8n/evidence/raw/borrow-malformed.json",
+      "bytes": 11,
+      "sha256": "dcf58d6c8a2d9f3fff0ffea121b5c562ce793941122f801eb031a3d7d82f7ef7"
+    },
+    {
+      "path": "n8n/evidence/raw/overdue-scan.json",
+      "bytes": 117,
+      "sha256": "f6cac2d7ebfd781e148b4383e4594af2cd76e89a7089acf390d1e8c080efc9e7"
+    },
+    {
+      "path": "n8n/evidence/raw/overdue-reminder.json",
+      "bytes": 193,
+      "sha256": "f3d8a4706ddee8f9954bd51511407267d00f9f898fc8ab2c155dbdfb37de7d26"
+    },
+    {
+      "path": "n8n/evidence/raw/borrow-writeback.json",
+      "bytes": 209,
+      "sha256": "ca739b429c4d05ef3dd150445f67d2f03d4a3e28e43b19bd44750c971616f417"
+    }
   ],
   "claims": {
     "liveConvex": false,

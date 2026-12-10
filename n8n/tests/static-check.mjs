@@ -7,8 +7,13 @@ const borrow = parse('n8n/workflows/borrow-request-notification.json');
 const daily = parse('n8n/workflows/daily-overdue-reminder.json');
 const compose = readFileSync('docker-compose.yml', 'utf8');
 const contract = readFileSync('orchestration/handoffs/developer-phase4-automation-contract.md');
+const focusedEvidence = parse('n8n/evidence/freshness-boundary-summary.json');
+const integrationEvidence = parse('n8n/evidence/phase4-integration-summary.json');
+const focusedFreshnessTest = readFileSync('n8n/tests/freshness-boundary.mjs', 'utf8');
+const dockerBorrowCases = readFileSync('n8n/tests/borrow-cases.mjs', 'utf8');
 
-assert.equal(createHash('sha256').update(contract).digest('hex'), '08b3c4091b400918ad736f0c4f3a874b0d430ef9179e692ddbf3d2c348bcf0b3');
+assert.equal(createHash('sha256').update(contract).digest('hex'), '23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6');
+assert.match(contract.toString('utf8'), /no `Content-Encoding` header/);
 assert.match(compose, /n8n:3\.5\.6@sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03/);
 assert.match(compose, /N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"/);
 assert.match(compose, /NODE_FUNCTION_ALLOW_BUILTIN: "crypto"/);
@@ -45,6 +50,36 @@ assert.equal(webhook.parameters.options.rawBody, true);
 const borrowCode = borrow.nodes.find((node) => node.type === 'n8n-nodes-base.code').parameters.jsCode;
 for (const seam of ['getBinaryDataBuffer', "headers['content-type'] !== 'application/json'", 'Math.abs(now - timestamp) > 300', "'/webhook/lendloop-borrow-request'", 'timingSafeEqual', "signatureHeader.slice(3), 'hex'", 'JSON.parse(rawText)', "['version', 'timestamp', 'eventId', 'type', 'payload']", "['loanId', 'recipientProfileId', 'toolName', 'startDate', 'endDate', 'status']", 'borrow-notification:']) assert.ok(borrowCode.includes(seam), seam);
 assert.ok(borrowCode.indexOf('timingSafeEqual') < borrowCode.indexOf('JSON.parse(rawText)'), 'signature check must precede workflow JSON parsing');
+assert.equal(focusedEvidence.exportedNodeSourceSha256, createHash('sha256').update(borrowCode).digest('hex'));
+assert.deepEqual(
+  focusedEvidence.cases.map(({ receiverObservedDeltaSeconds, result, downstreamEffects }) => ({ receiverObservedDeltaSeconds, result, downstreamEffects })),
+  [
+    { receiverObservedDeltaSeconds: 300, result: 'accepted', downstreamEffects: 1 },
+    { receiverObservedDeltaSeconds: -300, result: 'accepted', downstreamEffects: 1 },
+    { receiverObservedDeltaSeconds: 301, result: 'rejected', downstreamEffects: 0 },
+    { receiverObservedDeltaSeconds: -301, result: 'rejected', downstreamEffects: 0 },
+  ],
+);
+assert.equal(integrationEvidence.contract.sha256, '23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6');
+assert.deepEqual(integrationEvidence.dockerBorrowCases.pastBeyondWindow, { status: 500, senderTimestampOffsetSeconds: -3600, receiverObservedOffsetClaimed: false });
+assert.deepEqual(integrationEvidence.dockerBorrowCases.futureBeyondWindow, { status: 500, senderTimestampOffsetSeconds: 3600, receiverObservedOffsetClaimed: false });
+assert.equal(integrationEvidence.dockerBorrowCases.unintendedPastEffectCount, 0);
+assert.equal(integrationEvidence.dockerBorrowCases.unintendedFutureEffectCount, 0);
+assert.deepEqual(integrationEvidence.cleanup, { composeContainers: 0, composeVolumes: 0, composeNetworks: 0, mockListeners: 0 });
+for (const seam of [
+  "readFileSync(workflowPath, 'utf8')",
+  "nodeName = 'Verify Raw Event and Sign Write-back'",
+  'new AsyncFunction',
+  'ControlledDate',
+  "receiverObservedDeltaSeconds: 300",
+  "receiverObservedDeltaSeconds: -300",
+  "receiverObservedDeltaSeconds: 301",
+  "receiverObservedDeltaSeconds: -301",
+  "downstreamEffects, testCase.accepted ? 1 : 0",
+]) assert.ok(focusedFreshnessTest.includes(seam), `focused freshness seam: ${seam}`);
+assert.match(dockerBorrowCases, /safelyBeyondWindowSeconds = 3600/);
+assert.match(dockerBorrowCases, /receiverObservedOffsetsClaimed: false/);
+assert.doesNotMatch(dockerBorrowCases, /now\s*[+-]\s*301|name: 'stale'|name: 'future'/);
 
 const schedule = daily.nodes.find((node) => node.type === 'n8n-nodes-base.scheduleTrigger');
 assert.equal(schedule.typeVersion, 1.4);
@@ -59,4 +94,4 @@ assert.equal(fixedHash, 'e3a1ea2a6cf7d1884d316ce83f18831e25cd63687615d6d6700284e
 const fixedCanonical = ['lendloop-v1', '1735689600', 'overdue-scan:2025-01-01', 'POST', '/automation/overdue-loans', fixedHash].join('\n');
 assert.equal('v1=' + createHmac('sha256', 'lendloop-test-secret').update(fixedCanonical).digest('hex'), 'v1=8348de5133c127eccd7c7c9277bed82e6b7913f1c0866f615d22a7e712ad04fd');
 
-console.log('n8n static checks: 2 workflows, pinned image, raw-body verification, exact signing, retries, and fixed vector PASS');
+console.log('n8n static checks: revised contract, 2 workflows, exported-node freshness harness, beyond-window Docker cases, exact signing, and retries PASS');

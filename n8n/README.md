@@ -1,6 +1,6 @@
 # LendLoop n8n workflows
 
-These exports implement the approved contract in [`orchestration/handoffs/developer-phase4-automation-contract.md`](../orchestration/handoffs/developer-phase4-automation-contract.md):
+These exports implement the PM-reapproved contract in [`orchestration/handoffs/developer-phase4-automation-contract.md`](../orchestration/handoffs/developer-phase4-automation-contract.md), SHA-256 `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6`:
 
 - `workflows/borrow-request-notification.json` verifies the signed Convex webhook and requests a server-derived mock notification.
 - `workflows/daily-overdue-reminder.json` runs at 00:00 UTC, gets overdue loans, and requests one server-derived reminder per loan and UTC date.
@@ -19,9 +19,9 @@ The exported node versions were checked against that image: Webhook `2.3`, Code 
 
 ### Raw-body behavior in 3.5.6
 
-Webhook `2.3` with **Raw Body** enabled exposes `req.rawBody` as binary data. The verification Code node obtains the exact buffer with `getBinaryDataBuffer(0, "data")`, hashes those bytes, decodes the supplied lowercase hex digest, and uses Node's `timingSafeEqual` on the two 32-byte values. It rejects content encoding because n8n decompresses encoded requests before exposing `req.rawBody`.
+Webhook `2.3` with **Raw Body** enabled exposes `req.rawBody` as binary data. The verification Code node obtains the exact buffer with `getBinaryDataBuffer(0, "data")`, hashes those bytes, decodes the supplied lowercase hex digest, and uses Node's `timingSafeEqual` on the two 32-byte values. It rejects any `Content-Encoding` header because n8n decompresses encoded requests before exposing `req.rawBody`; the revised Convex boundary now enforces the same no-encoding rule before reading its body.
 
-n8n's HTTP boundary parses `application/json` before starting the workflow. Therefore malformed JSON is rejected by n8n itself with HTTP 422 and no execution or side effect. For parseable JSON, the workflow verifies raw-byte HMAC and freshness before its own `JSON.parse` and before any Convex call. The behavior harness proves malformed, unsigned, stale, future, bad-signature, wrong-path, query, type, and payload requests produce no mock-Convex effect.
+n8n's HTTP boundary parses `application/json` before starting the workflow. Therefore malformed JSON is rejected by n8n itself with HTTP 422 and no execution or side effect. For parseable JSON, the workflow verifies raw-byte HMAC and freshness before its own `JSON.parse` and before any Convex call. The deterministic focused test executes the actual exported Code-node source at controlled receiver deltas of exactly ±300 and ±301 seconds. The Docker harness separately uses sender offsets of ±3600 seconds only as safely beyond-window network rejection evidence; it makes no receiver-observed boundary claim.
 
 HTTP Request `4.5` is configured with body type **Raw**, `Content-Type: application/json`, and `body = {{ $json.rawBody }}`. The mock boundary captured the exact transmitted bytes and independently verified every outbound signature.
 
@@ -87,7 +87,7 @@ A hosted Convex deployment cannot call host `localhost`. Use a reviewer-controll
 
 ### Borrow notification
 
-Convex posts to `/webhook/lendloop-borrow-request`. The workflow requires exact POST/path/no-query/content type, strict headers, inclusive ±300-second freshness, exact raw-byte HMAC, exact envelope keys, allowed event type/status pairing, and exact payload keys. Only then does it sign and send:
+Convex posts to `/webhook/lendloop-borrow-request`. The workflow requires exact POST/path/no-query/content type, absence of `Content-Encoding`, strict headers, inclusive ±300-second freshness, exact raw-byte HMAC, exact envelope keys, allowed event type/status pairing, and exact payload keys. Only then does it sign and send:
 
 ```text
 POST /automation/borrow-notifications
@@ -116,12 +116,15 @@ docker compose --env-file .env logs --since=15m n8n
 
 ## Verification
 
-Static and image checks:
+Static, exact focused boundary, and image checks:
 
 ```bash
 node n8n/tests/static-check.mjs
+node n8n/tests/freshness-boundary.mjs
 bash n8n/tests/version-check.sh
 ```
+
+`freshness-boundary.mjs` loads `n8n/workflows/borrow-request-notification.json`, extracts `Verify Raw Event and Sign Write-back`, executes that exported source with a fixed verifier clock and valid exact raw bytes/HMAC, and proves receiver-observed ±300 acceptance plus ±301 rejection. Both rejected cases record zero downstream effects.
 
 Full credential-free Docker integration:
 
@@ -129,6 +132,10 @@ Full credential-free Docker integration:
 bash n8n/tests/run-docker-integration.sh
 ```
 
-The integration script creates random ephemeral test secrets, removes only its isolated Compose volume, imports and publishes both workflows, executes daily success/duplicate/retry/terminal paths, starts the production webhook, exercises positive and rejection cases, scans logs/database for secret or signature leakage, writes ignored detail under `.tmp/n8n-integration`, and shuts down all test services. It uses `n8n/tests/mock-convex.mjs`; it is not a live Convex, Clerk, or production-deployment test.
+The integration script creates random ephemeral test secrets, removes only its isolated Compose volume, imports and publishes both workflows, executes daily success/duplicate/retry/terminal paths, starts the production webhook, exercises positive and rejection cases, scans logs/database for secret or signature leakage, writes ignored detail under `.tmp/n8n-integration`, and verifies container/volume/network/listener cleanup. Its past/future network requests use sender offsets of -3600 and +3600 seconds so scheduling cannot age the future case into the acceptance window. Those requests prove beyond-window rejection and zero unintended effects, not the exact 301-second receiver boundary. The harness uses `n8n/tests/mock-convex.mjs`; it is not a live Convex, Clerk, or production-deployment test.
 
-Sanitized results and selected exact fixture-byte captures are committed under [`evidence/`](evidence/).
+Sanitized results, deterministic focused evidence, and selected exact fixture-byte captures are committed under [`evidence/`](evidence/). Regeneration is explicit:
+
+```bash
+LENDLOOP_UPDATE_COMMITTED_EVIDENCE=1 bash n8n/tests/run-docker-integration.sh
+```

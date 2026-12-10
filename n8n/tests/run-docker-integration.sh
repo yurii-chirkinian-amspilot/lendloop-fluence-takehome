@@ -11,7 +11,10 @@ mock_pid=''
 
 cleanup() {
   COMPOSE_PROJECT_NAME="$project" docker compose --env-file "$env_file" down -v --remove-orphans >/dev/null 2>&1 || true
-  if [[ -n "$mock_pid" ]]; then kill "$mock_pid" >/dev/null 2>&1 || true; fi
+  if [[ -n "$mock_pid" ]]; then
+    kill "$mock_pid" >/dev/null 2>&1 || true
+    wait "$mock_pid" >/dev/null 2>&1 || true
+  fi
 }
 trap cleanup EXIT
 
@@ -39,6 +42,7 @@ done
 curl -fsS "http://127.0.0.1:$mock_port/test/state" >/dev/null
 
 node n8n/tests/static-check.mjs | tee "$evidence/static-check.log"
+node n8n/tests/freshness-boundary.mjs --output "$evidence/freshness-boundary-summary.json" > "$evidence/freshness-boundary.log"
 bash n8n/tests/version-check.sh | tee "$evidence/version-check.log"
 AUTOMATION_SHARED_SECRET=compose-placeholder CONVEX_AUTOMATION_BASE_URL=http://host.docker.internal:"$mock_port" N8N_ENCRYPTION_KEY=compose-placeholder docker compose config --quiet
 
@@ -124,4 +128,21 @@ const summary = {
 writeFileSync(`${evidence}/integration-summary.json`, JSON.stringify(summary, null, 2) + '\n');
 NODE
 
-printf 'n8n Docker integration PASS; evidence=%s\n' "$evidence"
+cleanup
+mock_pid=''
+trap - EXIT
+[[ $(docker ps -aq --filter "label=com.docker.compose.project=$project" | wc -l | tr -d ' ') -eq 0 ]]
+[[ $(docker volume ls -q --filter "label=com.docker.compose.project=$project" | wc -l | tr -d ' ') -eq 0 ]]
+[[ $(docker network ls -q --filter "label=com.docker.compose.project=$project" | wc -l | tr -d ' ') -eq 0 ]]
+for _ in $(seq 1 30); do
+  if ! lsof -nP -iTCP:"$mock_port" -sTCP:LISTEN >/dev/null 2>&1; then break; fi
+  sleep 0.1
+done
+! lsof -nP -iTCP:"$mock_port" -sTCP:LISTEN >/dev/null 2>&1
+
+sanitized_target="$evidence/sanitized"
+if [[ "${LENDLOOP_UPDATE_COMMITTED_EVIDENCE:-0}" == '1' ]]; then
+  sanitized_target="$root/n8n/evidence"
+fi
+node n8n/tests/sanitize-integration-evidence.mjs "$evidence" "$sanitized_target" | tee "$evidence/sanitized-evidence.log"
+printf 'n8n Docker integration PASS; evidence=%s; cleanup=PASS\n' "$evidence"
