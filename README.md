@@ -6,22 +6,47 @@ The assignment source of truth is [`docs/master-brief.md`](docs/master-brief.md)
 
 ## Local backend setup
 
-Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex development deployment.
+Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex account for the normal interactive development path.
+
+First let Convex select or create the deployment and generate its local values:
 
 ```bash
 npm ci
-cp .env.example .env.local
 npx convex init
-npx convex env set CLERK_JWT_ISSUER_DOMAIN <issuer>
+```
+
+Do **not** copy `.env.example` over `.env.local`. Convex writes the real development `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` selections there. Preserve those generated lines, then edit that same ignored `.env.local` and add only your Clerk values from `.env.example`:
+
+```dotenv
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<your-development-publishable-key>
+CLERK_SECRET_KEY=<your-development-secret-key>
+CLERK_JWT_ISSUER_DOMAIN=<your-convex-jwt-template-issuer>
+```
+
+Configure Clerk's Convex JWT template, then set backend-only values on the deployment already selected by `convex init`:
+
+```bash
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <your-convex-jwt-template-issuer>
 npx convex env set AUTOMATION_SHARED_SECRET <long-random-local-secret>
 npx convex env set N8N_WEBHOOK_BASE_URL <n8n-base-url>
 npx convex dev
 npm run dev
 ```
 
-Configure Clerk to issue the Convex JWT template, then replace `<issuer>` with that template's issuer URL. `npx convex init` selects or creates the development deployment before the `convex env set` command writes the issuer to that selected Convex backend environment. A `CLERK_JWT_ISSUER_DOMAIN` value in `.env.local` or the invoking shell does **not** set the backend environment value required while Convex prepares `auth.config.ts`. `.env.local` instead holds local Next.js values and Convex CLI deployment selection; keep it ignored. `npx convex dev` regenerates `convex/_generated/**` and pushes the functions after the backend value is set.
+The normal account-backed `npx convex init` path above is the intended interactive workflow; automated repository evidence does not claim an account-backed prompt was executed. The reproducible credential-free push/codegen path uses an anonymous disposable local deployment instead:
 
-Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration; `.env.example` contains placeholders. `AUTOMATION_SHARED_SECRET` and `N8N_WEBHOOK_BASE_URL` must be set in the selected Convex backend environment, not only in `.env.local`.
+```bash
+npm ci
+CONVEX_AGENT_MODE=anonymous npx convex init
+CONVEX_AGENT_MODE=anonymous npx convex env set CLERK_JWT_ISSUER_DOMAIN https://placeholder.clerk.accounts.dev
+CONVEX_AGENT_MODE=anonymous npx convex env set AUTOMATION_SHARED_SECRET lendloop-public-local-test-secret
+CONVEX_AGENT_MODE=anonymous npx convex env set N8N_WEBHOOK_BASE_URL http://127.0.0.1:5678
+CONVEX_AGENT_MODE=anonymous npx convex dev --once
+```
+
+That anonymous path proves native preparation, push, indexes, and generated-file consistency only; it does not provide a real Clerk session or live n8n delivery. A `CLERK_JWT_ISSUER_DOMAIN` value in `.env.local` or the invoking shell does **not** replace the `convex env set` backend value required while Convex prepares `auth.config.ts`.
+
+Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration. `.env.example` contains merge references/placeholders but intentionally omits `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL`. `AUTOMATION_SHARED_SECRET` and `N8N_WEBHOOK_BASE_URL` must be set in the selected Convex backend environment, not only locally.
 
 ## Automation and n8n
 
