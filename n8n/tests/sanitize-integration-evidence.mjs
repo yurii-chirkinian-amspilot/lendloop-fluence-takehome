@@ -9,6 +9,14 @@ const state = JSON.parse(readFileSync(join(evidenceDir, 'mock-state.json'), 'utf
 const borrow = JSON.parse(readFileSync(join(evidenceDir, 'borrow-summary.json'), 'utf8'));
 const focused = JSON.parse(readFileSync(join(evidenceDir, 'freshness-boundary-summary.json'), 'utf8'));
 const executionCsv = readFileSync(join(evidenceDir, 'execution-status.csv'), 'utf8');
+const dailySuccessStatus = JSON.parse(readFileSync(join(evidenceDir, 'daily-success-status.json'), 'utf8'));
+const dailyDuplicateStatus = JSON.parse(readFileSync(join(evidenceDir, 'daily-duplicate-status.json'), 'utf8'));
+const dailyTerminalStatus = JSON.parse(readFileSync(join(evidenceDir, 'daily-terminal-status.json'), 'utf8'));
+assert.deepEqual(dailySuccessStatus, { exitCode: 0, status: 'success', rawCliOutputRetained: false });
+assert.deepEqual(dailyDuplicateStatus, { exitCode: 0, status: 'success', rawCliOutputRetained: false });
+assert.equal(dailyTerminalStatus.status, 'error');
+assert.notEqual(dailyTerminalStatus.exitCode, 0);
+assert.equal(dailyTerminalStatus.rawCliOutputRetained, false);
 
 const caseByName = (name) => {
   const value = borrow.cases.find((candidate) => candidate.name === name);
@@ -92,9 +100,10 @@ const summary = {
     outboundWritebackAttempts: requestsByPath('/automation/borrow-notifications').length,
   },
   dailyCases: {
-    successExit: 0,
-    duplicateExit: 0,
-    terminalFailureExit: 1,
+    successExit: dailySuccessStatus.exitCode,
+    duplicateExit: dailyDuplicateStatus.exitCode,
+    terminalFailureExit: dailyTerminalStatus.exitCode,
+    terminalStatus: dailyTerminalStatus.status,
     scanFirstRunAttempts: requestsByPath('/automation/overdue-loans').filter((request) => request.attempt <= 2).length,
     reminderFirstRunAttempts: requestsByPath('/automation/overdue-reminders').filter((request) => request.eventId === state.reminderEffects[0] && request.attempt <= 3).length,
     terminalReminderAttempts: requestsByPath('/automation/overdue-reminders').filter((request) => request.eventId?.includes('loan-terminal')).length,
@@ -106,14 +115,17 @@ const summary = {
       error: Number(executionCsv.match(/,error,(\d+)/)?.[1] ?? 0),
     },
     webhookTerminalFailureInN8nLogs: true,
-    secretFoundInLogsOrExecutionData: false,
-    signatureFoundInLogs: false,
+    rawCliOutputRetained: false,
+    generatedSecretFound: false,
+    generatedSignatureFound: false,
   },
   cleanup: {
     composeContainers: 0,
     composeVolumes: 0,
     composeNetworks: 0,
     mockListeners: 0,
+    activeEnvFiles: 0,
+    sensitiveCliOutputs: 0,
   },
   rawCaptures,
   claims: {

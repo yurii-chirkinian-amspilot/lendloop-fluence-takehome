@@ -1,7 +1,7 @@
 {
   "workflowPath": "n8n/workflows/borrow-request-notification.json",
   "nodeName": "Verify Raw Event and Sign Write-back",
-  "exportedNodeSourceSha256": "b0652b937908450b24e1e7f3aa0e9f9f4f853b01266bc86eb6239399808c0259",
+  "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
   "controlledVerifierClock": true,
   "cases": [
     {

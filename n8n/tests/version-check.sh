@@ -15,6 +15,9 @@ docker run --rm --entrypoint sh "$image" -lc '
   grep -F "data: (req.rawBody ?? '\''\'').toString" "$base/Webhook/Webhook.node.js" >/dev/null
   grep -F "requestOptions.body = body" "$base/HttpRequest/V3/HttpRequestV3.node.js" >/dev/null
   grep -F "requestOptions.headers['\''content-type'\''] = rawContentType" "$base/HttpRequest/V3/HttpRequestV3.node.js" >/dev/null
+  runner=/usr/local/lib/node_modules/n8n/node_modules/.pnpm/@n8n+task-runner@file++++home+runner+_work+n8n+n8n+packages+@n8n+task-runner/node_modules/@n8n/task-runner/dist/js-task-runner/built-ins-parser
+  grep -F "markEnvAsNeeded" "$runner/built-ins-parser.js" >/dev/null
+  grep -F "env: this.needs" "$runner/built-ins-parser-state.js" >/dev/null
 '
 
 printf 'n8n version/raw-body check: version=%s digest=%s PASS\n' "$version" "${expected_digest#*@}"

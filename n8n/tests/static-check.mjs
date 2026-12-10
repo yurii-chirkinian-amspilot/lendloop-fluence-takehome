@@ -27,12 +27,27 @@ for (const workflow of [borrow, daily]) {
   assert.deepEqual(workflow.tags, []);
   const serialized = JSON.stringify(workflow);
   assert.doesNotMatch(serialized, /lendloop-test-secret|replace-with|https:\/\/replace-me|credentials\s*:/i);
+  assert.ok(!serialized.includes('_automationSecret'));
+  assert.equal(workflow.nodes.some((node) => node.type === 'n8n-nodes-base.set'), false);
+  for (const codeNode of workflow.nodes.filter((node) => node.type === 'n8n-nodes-base.code' && node.parameters.jsCode.includes('createHmac'))) {
+    assert.ok(codeNode.parameters.jsCode.includes('const secret = $env.AUTOMATION_SHARED_SECRET;'));
+    assert.ok(!codeNode.parameters.jsCode.includes('$json._automationSecret'));
+    assert.ok(!codeNode.parameters.jsCode.includes('item.json?._automationSecret'));
+  }
   for (const node of workflow.nodes.filter((candidate) => candidate.type === 'n8n-nodes-base.httpRequest')) {
     assert.equal(node.typeVersion, 4.5);
     assert.equal(node.parameters.method, 'POST');
     assert.equal(node.parameters.contentType, 'raw');
     assert.equal(node.parameters.rawContentType, 'application/json');
-    assert.equal(node.parameters.body, '={{ $json.rawBody }}');
+    assert.equal(node.parameters.body, '={{ $json.body }}');
+    assert.deepEqual(
+      node.parameters.headerParameters.parameters.map(({ name, value }) => ({ name, value })),
+      [
+        { name: 'X-LendLoop-Timestamp', value: "={{ $json.headers['X-LendLoop-Timestamp'] }}" },
+        { name: 'X-LendLoop-Event-Id', value: "={{ $json.headers['X-LendLoop-Event-Id'] }}" },
+        { name: 'X-LendLoop-Signature', value: "={{ $json.headers['X-LendLoop-Signature'] }}" },
+      ],
+    );
     assert.equal(node.retryOnFail, true);
     assert.equal(node.maxTries, 3);
     assert.equal(node.waitBetweenTries, 1000);
@@ -65,11 +80,21 @@ assert.deepEqual(integrationEvidence.dockerBorrowCases.pastBeyondWindow, { statu
 assert.deepEqual(integrationEvidence.dockerBorrowCases.futureBeyondWindow, { status: 500, senderTimestampOffsetSeconds: 3600, receiverObservedOffsetClaimed: false });
 assert.equal(integrationEvidence.dockerBorrowCases.unintendedPastEffectCount, 0);
 assert.equal(integrationEvidence.dockerBorrowCases.unintendedFutureEffectCount, 0);
-assert.deepEqual(integrationEvidence.cleanup, { composeContainers: 0, composeVolumes: 0, composeNetworks: 0, mockListeners: 0 });
+assert.deepEqual(integrationEvidence.cleanup, { composeContainers: 0, composeVolumes: 0, composeNetworks: 0, mockListeners: 0, activeEnvFiles: 0, sensitiveCliOutputs: 0 });
+assert.deepEqual(
+  {
+    rawCliOutputRetained: integrationEvidence.visibility.rawCliOutputRetained,
+    generatedSecretFound: integrationEvidence.visibility.generatedSecretFound,
+    generatedSignatureFound: integrationEvidence.visibility.generatedSignatureFound,
+  },
+  { rawCliOutputRetained: false, generatedSecretFound: false, generatedSignatureFound: false },
+);
 for (const seam of [
   "readFileSync(workflowPath, 'utf8')",
   "nodeName = 'Verify Raw Event and Sign Write-back'",
   'new AsyncFunction',
+  "'$env'",
+  '{ AUTOMATION_SHARED_SECRET: secret }',
   'ControlledDate',
   "receiverObservedDeltaSeconds: 300",
   "receiverObservedDeltaSeconds: -300",
@@ -85,6 +110,9 @@ const schedule = daily.nodes.find((node) => node.type === 'n8n-nodes-base.schedu
 assert.equal(schedule.typeVersion, 1.4);
 assert.deepEqual(schedule.parameters.rule.interval, [{ field: 'cronExpression', expression: '0 0 * * *' }]);
 const dailyCode = daily.nodes.filter((node) => node.type === 'n8n-nodes-base.code').map((node) => node.parameters.jsCode).join('\n');
+assert.equal((dailyCode.match(/const secret = \$env\.AUTOMATION_SHARED_SECRET;/g) ?? []).length, 2);
+assert.ok(borrowCode.includes("body: outboundRawBody") && borrowCode.includes("'X-LendLoop-Signature': outboundSignature"));
+assert.ok(dailyCode.includes("body: rawBody") && dailyCode.includes("'X-LendLoop-Signature': signature"));
 for (const seam of ['overdue-scan:', "type: 'overdue.scan.request'", "payload: {}", "['loanId', 'recipientProfileId', 'toolName', 'endDate']", 'overdue-reminder:', "type: 'overdue.reminder.persist'"]) assert.ok(dailyCode.includes(seam), seam);
 
 const fixedBody = Buffer.from('{"version":"1","timestamp":1735689600,"eventId":"overdue-scan:2025-01-01","type":"overdue.scan.request","payload":{}}');
@@ -94,4 +122,4 @@ assert.equal(fixedHash, 'e3a1ea2a6cf7d1884d316ce83f18831e25cd63687615d6d6700284e
 const fixedCanonical = ['lendloop-v1', '1735689600', 'overdue-scan:2025-01-01', 'POST', '/automation/overdue-loans', fixedHash].join('\n');
 assert.equal('v1=' + createHmac('sha256', 'lendloop-test-secret').update(fixedCanonical).digest('hex'), 'v1=8348de5133c127eccd7c7c9277bed82e6b7913f1c0866f615d22a7e712ad04fd');
 
-console.log('n8n static checks: revised contract, 2 workflows, exported-node freshness harness, beyond-window Docker cases, exact signing, and retries PASS');
+console.log('n8n static checks: revised contract, direct local env signing, no secret item field, narrow body/header outputs, focused freshness, and retries PASS');

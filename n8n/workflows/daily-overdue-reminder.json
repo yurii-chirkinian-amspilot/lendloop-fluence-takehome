@@ -34,33 +34,9 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "28770237-a67a-47d3-a5df-f6900676d726-secret",
-              "name": "_automationSecret",
-              "value": "={{ $env.AUTOMATION_SHARED_SECRET }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        -460,
-        0
-      ],
-      "id": "28770237-a67a-47d3-a5df-f6900676d726",
-      "name": "Load Scan Runtime Secret"
-    },
-    {
-      "parameters": {
         "mode": "runOnceForAllItems",
         "language": "javaScript",
-        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_SCAN_FAILED:${code}`); };\nconst secret = $json._automationSecret;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst reminderDate = new Date().toISOString().slice(0, 10);\nconst timestamp = Math.floor(Date.now() / 1000);\nconst eventId = `overdue-scan:${reminderDate}`;\nconst path = '/automation/overdue-loans';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.scan.request', payload: {} };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn [{ json: { rawBody, timestamp: String(timestamp), eventId, signature } }];"
+        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_SCAN_FAILED:${code}`); };\nconst secret = $env.AUTOMATION_SHARED_SECRET;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst reminderDate = new Date().toISOString().slice(0, 10);\nconst timestamp = Math.floor(Date.now() / 1000);\nconst eventId = `overdue-scan:${reminderDate}`;\nconst path = '/automation/overdue-loans';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.scan.request', payload: {} };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn [{ json: { body: rawBody, headers: { 'X-LendLoop-Timestamp': String(timestamp), 'X-LendLoop-Event-Id': eventId, 'X-LendLoop-Signature': signature } } }];"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -81,22 +57,22 @@
           "parameters": [
             {
               "name": "X-LendLoop-Timestamp",
-              "value": "={{ $json.timestamp }}"
+              "value": "={{ $json.headers['X-LendLoop-Timestamp'] }}"
             },
             {
               "name": "X-LendLoop-Event-Id",
-              "value": "={{ $json.eventId }}"
+              "value": "={{ $json.headers['X-LendLoop-Event-Id'] }}"
             },
             {
               "name": "X-LendLoop-Signature",
-              "value": "={{ $json.signature }}"
+              "value": "={{ $json.headers['X-LendLoop-Signature'] }}"
             }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ $json.rawBody }}",
+        "body": "={{ $json.body }}",
         "options": {
           "response": {
             "response": {
@@ -136,33 +112,9 @@
     },
     {
       "parameters": {
-        "assignments": {
-          "assignments": [
-            {
-              "id": "dbe1e18b-d138-47d5-be7b-1116b766d107-secret",
-              "name": "_automationSecret",
-              "value": "={{ $env.AUTOMATION_SHARED_SECRET }}",
-              "type": "string"
-            }
-          ]
-        },
-        "includeOtherFields": true,
-        "options": {}
-      },
-      "type": "n8n-nodes-base.set",
-      "typeVersion": 3.5,
-      "position": [
-        540,
-        0
-      ],
-      "id": "dbe1e18b-d138-47d5-be7b-1116b766d107",
-      "name": "Load Reminder Runtime Secret"
-    },
-    {
-      "parameters": {
         "mode": "runOnceForEachItem",
         "language": "javaScript",
-        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_REMINDER_FAILED:${code}`); };\nconst input = $json;\nif (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).sort().join(',') !== '_automationSecret,loanId,reminderDate') fail('INVALID_INPUT');\nif (typeof input.loanId !== 'string' || input.loanId.length === 0 || typeof input.reminderDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.reminderDate)) fail('INVALID_INPUT');\nif (input.reminderDate !== new Date().toISOString().slice(0, 10)) fail('INVALID_INPUT');\nconst secret = input._automationSecret;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst eventId = `overdue-reminder:${input.loanId}:${input.reminderDate}`; \nif (!/^[\\x20-\\x7e]{1,200}$/.test(eventId)) fail('INVALID_INPUT');\nconst timestamp = Math.floor(Date.now() / 1000);\nconst path = '/automation/overdue-reminders';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.reminder.persist', payload: { loanId: input.loanId, reminderDate: input.reminderDate } };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn { json: { rawBody, timestamp: String(timestamp), eventId, signature } };"
+        "jsCode": "const { createHash, createHmac } = require('crypto');\n\nconst fail = (code) => { throw new Error(`LENDLOOP_REMINDER_FAILED:${code}`); };\nconst input = $json;\nif (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).sort().join(',') !== 'loanId,reminderDate') fail('INVALID_INPUT');\nif (typeof input.loanId !== 'string' || input.loanId.length === 0 || typeof input.reminderDate !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}$/.test(input.reminderDate)) fail('INVALID_INPUT');\nif (input.reminderDate !== new Date().toISOString().slice(0, 10)) fail('INVALID_INPUT');\nconst secret = $env.AUTOMATION_SHARED_SECRET;\nif (typeof secret !== 'string' || secret.length === 0) fail('AUTOMATION_NOT_CONFIGURED');\n\nconst eventId = `overdue-reminder:${input.loanId}:${input.reminderDate}`; \nif (!/^[\\x20-\\x7e]{1,200}$/.test(eventId)) fail('INVALID_INPUT');\nconst timestamp = Math.floor(Date.now() / 1000);\nconst path = '/automation/overdue-reminders';\nconst envelope = { version: '1', timestamp, eventId, type: 'overdue.reminder.persist', payload: { loanId: input.loanId, reminderDate: input.reminderDate } };\nconst rawBody = JSON.stringify(envelope);\nconst bodyHash = createHash('sha256').update(Buffer.from(rawBody, 'utf8')).digest('hex');\nconst canonical = ['lendloop-v1', String(timestamp), eventId, 'POST', path, bodyHash].join('\\n');\nconst signature = 'v1=' + createHmac('sha256', Buffer.from(secret, 'utf8')).update(Buffer.from(canonical, 'utf8')).digest('hex');\nreturn { json: { body: rawBody, headers: { 'X-LendLoop-Timestamp': String(timestamp), 'X-LendLoop-Event-Id': eventId, 'X-LendLoop-Signature': signature } } };"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
@@ -183,22 +135,22 @@
           "parameters": [
             {
               "name": "X-LendLoop-Timestamp",
-              "value": "={{ $json.timestamp }}"
+              "value": "={{ $json.headers['X-LendLoop-Timestamp'] }}"
             },
             {
               "name": "X-LendLoop-Event-Id",
-              "value": "={{ $json.eventId }}"
+              "value": "={{ $json.headers['X-LendLoop-Event-Id'] }}"
             },
             {
               "name": "X-LendLoop-Signature",
-              "value": "={{ $json.signature }}"
+              "value": "={{ $json.headers['X-LendLoop-Signature'] }}"
             }
           ]
         },
         "sendBody": true,
         "contentType": "raw",
         "rawContentType": "application/json",
-        "body": "={{ $json.rawBody }}",
+        "body": "={{ $json.body }}",
         "options": {
           "response": {
             "response": {
@@ -228,7 +180,7 @@
       "main": [
         [
           {
-            "node": "Load Scan Runtime Secret",
+            "node": "Sign Exact Overdue Scan",
             "type": "main",
             "index": 0
           }
@@ -236,17 +188,6 @@
       ]
     },
     "Manual Test Trigger": {
-      "main": [
-        [
-          {
-            "node": "Load Scan Runtime Secret",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Load Scan Runtime Secret": {
       "main": [
         [
           {
@@ -280,17 +221,6 @@
       ]
     },
     "Validate Minimal Loan Projection": {
-      "main": [
-        [
-          {
-            "node": "Load Reminder Runtime Secret",
-            "type": "main",
-            "index": 0
-          }
-        ]
-      ]
-    },
-    "Load Reminder Runtime Secret": {
       "main": [
         [
           {

@@ -15,7 +15,7 @@
   "deterministicFreshnessBoundary": {
     "workflowPath": "n8n/workflows/borrow-request-notification.json",
     "nodeName": "Verify Raw Event and Sign Write-back",
-    "exportedNodeSourceSha256": "b0652b937908450b24e1e7f3aa0e9f9f4f853b01266bc86eb6239399808c0259",
+    "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
     "controlledVerifierClock": true,
     "cases": [
       {
@@ -103,6 +103,7 @@
     "successExit": 0,
     "duplicateExit": 0,
     "terminalFailureExit": 1,
+    "terminalStatus": "error",
     "scanFirstRunAttempts": 2,
     "reminderFirstRunAttempts": 3,
     "terminalReminderAttempts": 3,
@@ -116,20 +117,23 @@
       "error": 1
     },
     "webhookTerminalFailureInN8nLogs": true,
-    "secretFoundInLogsOrExecutionData": false,
-    "signatureFoundInLogs": false
+    "rawCliOutputRetained": false,
+    "generatedSecretFound": false,
+    "generatedSignatureFound": false
   },
   "cleanup": {
     "composeContainers": 0,
     "composeVolumes": 0,
     "composeNetworks": 0,
-    "mockListeners": 0
+    "mockListeners": 0,
+    "activeEnvFiles": 0,
+    "sensitiveCliOutputs": 0
   },
   "rawCaptures": [
     {
       "path": "n8n/evidence/raw/borrow-positive.json",
       "bytes": 289,
-      "sha256": "9d40293cbe3ffa73bc313a70f80b29f244131374011ce9ea14773eed3a078b14"
+      "sha256": "78b13f62c0f29bb3958e628f875a6e557fd14476e5044f5f9e4618174db859e6"
     },
     {
       "path": "n8n/evidence/raw/borrow-malformed.json",
@@ -139,17 +143,17 @@
     {
       "path": "n8n/evidence/raw/overdue-scan.json",
       "bytes": 117,
-      "sha256": "f6cac2d7ebfd781e148b4383e4594af2cd76e89a7089acf390d1e8c080efc9e7"
+      "sha256": "2d35b1df4aec47e6176e0e3c82108a143a2eaacb0b32ab10cb53d3c202d2fc5b"
     },
     {
       "path": "n8n/evidence/raw/overdue-reminder.json",
       "bytes": 193,
-      "sha256": "f3d8a4706ddee8f9954bd51511407267d00f9f898fc8ab2c155dbdfb37de7d26"
+      "sha256": "203b8ca9224932cfc2bb26806c33b9f203e7f35226dff4bf98900438b911b2a3"
     },
     {
       "path": "n8n/evidence/raw/borrow-writeback.json",
       "bytes": 209,
-      "sha256": "ca739b429c4d05ef3dd150445f67d2f03d4a3e28e43b19bd44750c971616f417"
+      "sha256": "4f3506587b6be4c4866b36e03061916fcf0e6ac3377a0297f61c9ba341f586be"
     }
   ],
   "claims": {

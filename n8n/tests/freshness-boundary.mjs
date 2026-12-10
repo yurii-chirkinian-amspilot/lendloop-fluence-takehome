@@ -12,7 +12,7 @@ assert.equal(verifierNode.type, 'n8n-nodes-base.code');
 const exportedSource = verifierNode.parameters.jsCode;
 const sourceSha256 = createHash('sha256').update(exportedSource).digest('hex');
 const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-const executeExportedNode = new AsyncFunction('$input', 'Buffer', 'require', 'Date', exportedSource);
+const executeExportedNode = new AsyncFunction('$input', '$env', 'Buffer', 'require', 'Date', exportedSource);
 
 const receiverNowUnixSeconds = 1735689600;
 const secret = 'lendloop-test-secret';
@@ -66,7 +66,6 @@ for (const testCase of cases) {
         'x-lendloop-signature': signature,
       },
       query: {},
-      _automationSecret: secret,
     },
   };
   const executionContext = {
@@ -86,11 +85,15 @@ for (const testCase of cases) {
     const output = await executeExportedNode.call(
       executionContext,
       { first: () => item },
+      { AUTOMATION_SHARED_SECRET: secret },
       Buffer,
       restrictRequire,
       ControlledDate,
     );
     assert.ok(Array.isArray(output) && output.length === 1);
+    assert.deepEqual(Object.keys(output[0].json).sort(), ['body', 'headers']);
+    assert.deepEqual(Object.keys(output[0].json.headers).sort(), ['X-LendLoop-Event-Id', 'X-LendLoop-Signature', 'X-LendLoop-Timestamp']);
+    assert.ok(!JSON.stringify(output).includes(secret));
     accepted = true;
     downstreamEffects += 1;
   } catch (error) {

@@ -15,7 +15,7 @@ Docker Compose pins n8n `3.5.6` and image digest:
 sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03
 ```
 
-The exported node versions were checked against that image: Webhook `2.3`, Code `2`, Set `3.5`, HTTP Request `4.5`, and Schedule Trigger `1.4`.
+The exported node versions were checked against that image: Webhook `2.3`, Code `2`, HTTP Request `4.5`, and Schedule Trigger `1.4`.
 
 ### Raw-body behavior in 3.5.6
 
@@ -45,7 +45,7 @@ Required n8n values:
 | `N8N_WEBHOOK_BASE_URL` | Origin Convex uses for `/webhook/lendloop-borrow-request`. |
 | `GENERIC_TIMEZONE` | Keep `UTC` to match reminder-date derivation. |
 
-The pinned runtime does not pass `$env` directly into Code task runners. A Set node resolves only `AUTOMATION_SHARED_SECRET` immediately before each signing Code node; the Code node does not return the secret. Workflow settings disable saved success, error, and manual payload data. The URL remains an environment expression in each HTTP Request node. For a real production release, use per-direction secrets and an external secrets integration or reviewed custom signing node.
+Each signing Code node reads `$env.AUTOMATION_SHARED_SECRET` locally. The task-runner source check confirms that n8n 3.5.6 detects `$env` usage and requests the environment provider state. No workflow item receives `_automationSecret` or any other secret field. A signing node returns only the exact raw request body and three required HTTP headers; it never returns the secret. Workflow settings disable saved success, error, and manual payload data. The URL remains an environment expression in each HTTP Request node. For a real production release, use per-direction secrets and an external secrets integration or reviewed custom signing node.
 
 ## Start and import
 
@@ -108,7 +108,7 @@ IDs are `overdue-scan:<UTC-date>` and `overdue-reminder:<loanId>:<UTC-date>`.
 
 ### Retries and visible errors
 
-Every Convex HTTP node makes at most three attempts with one second between attempts. `neverError` and continue-on-fail are not enabled. A terminal non-2xx fails the workflow and webhook request. To avoid persisting incoming/outgoing signatures or the transient signing secret, execution payload saving is disabled. Inspect failures through the HTTP response, manual/CLI error status, and n8n service logs:
+Every Convex HTTP node makes at most three attempts with one second between attempts. `neverError` and continue-on-fail are not enabled. A terminal non-2xx fails the workflow and webhook request. Execution payload saving is disabled. The integration harness captures CLI raw output only in a trap-protected transient directory, reduces it immediately to exit code/status, and deletes the raw output before any assertion. Terminal failure remains visible through that narrow status artifact, SQLite status rows, HTTP status, and n8n service logs without retaining signatures or secrets. Inspect local service failures with:
 
 ```bash
 docker compose --env-file .env logs --since=15m n8n
@@ -132,7 +132,7 @@ Full credential-free Docker integration:
 bash n8n/tests/run-docker-integration.sh
 ```
 
-The integration script creates random ephemeral test secrets, removes only its isolated Compose volume, imports and publishes both workflows, executes daily success/duplicate/retry/terminal paths, starts the production webhook, exercises positive and rejection cases, scans logs/database for secret or signature leakage, writes ignored detail under `.tmp/n8n-integration`, and verifies container/volume/network/listener cleanup. Its past/future network requests use sender offsets of -3600 and +3600 seconds so scheduling cannot age the future case into the acceptance window. Those requests prove beyond-window rejection and zero unintended effects, not the exact 301-second receiver boundary. The harness uses `n8n/tests/mock-convex.mjs`; it is not a live Convex, Clerk, or production-deployment test.
+The integration script creates random ephemeral test secrets, recreates only its isolated Compose volume, imports and publishes both workflows, executes daily success/duplicate/retry/terminal paths, starts the production webhook, and exercises positive and rejection cases. It scans the exact generated secret and `v1=<64 lowercase hex>` pattern across every generated log, evidence, output, raw capture, status file, and SQLite artifact; the active ignored env file is the sole temporary exclusion. An EXIT trap removes that env file and the transient CLI-output directory on success or failure and asserts no residue. Clean detail remains ignored under `.tmp/n8n-integration`; raw CLI output is never retained. The harness also verifies container/volume/network/listener cleanup. Its past/future network requests use sender offsets of -3600 and +3600 seconds so scheduling cannot age the future case into the acceptance window. Those requests prove beyond-window rejection and zero unintended effects, not the exact 301-second receiver boundary. The harness uses `n8n/tests/mock-convex.mjs`; it is not a live Convex, Clerk, or production-deployment test.
 
 Sanitized results, deterministic focused evidence, and selected exact fixture-byte captures are committed under [`evidence/`](evidence/). Regeneration is explicit:
 
