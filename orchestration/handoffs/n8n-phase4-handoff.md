@@ -4,7 +4,8 @@ PASS
 
 Date: 2026-12-10 UTC
 Branch: `agent/n8n`
-QA-tested base: `ba55cfcd675ceca50dfe897e8e370017bc006b47`
+QA report commit/remediation base: `ba55cfcd675ceca50dfe897e8e370017bc006b47`
+QA-tested implementation head: `bdee29df00de1b63b4878aa52a465d34dab652f8`
 Fix commit: `cbfb647968c898f892d45f8f25d031a48535f952`
 PM-reapproved contract SHA-256: `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6`
 Status: QA-4-01 remediation complete; ready for focused QA retest
