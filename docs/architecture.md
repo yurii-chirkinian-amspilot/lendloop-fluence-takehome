@@ -19,13 +19,13 @@ A generic repository layer, custom queue, and provider interface were rejected. 
 
 | Component | Owns | Does not own |
 |---|---|---|
-| Next.js App Router | Routes, server/client rendering, forms, display state, category-filter selection, and calling typed Convex functions | Identity truth, role, ownership, availability, transitions, automation trust, or idempotency |
+| Next.js App Router | Routes, server/client rendering, forms, display state, category-filter selection, calling typed Convex functions, and gating the authenticated shell on `profiles.ensureCurrent` | Identity truth, role, ownership, availability, transitions, automation trust, or idempotency |
 | Clerk | Authentication, session, and stable user subject | LendLoop role, trusted-lender status, tool ownership, or loan status |
 | Convex | Profiles, roles, trusted flag, tools, ownership, loan lifecycle, availability, notifications, automation-event state, authorization, signed HTTP endpoints, and public/private projections | n8n schedules or n8n execution history |
 | n8n borrow workflow | Verify a Convex-signed event, request notification persistence through a signed Convex write-back, retries, and visible execution errors | Loan state, recipient authority, public data, or final idempotency decision |
 | n8n daily workflow | Daily UTC schedule, signed overdue query, one signed reminder write-back per result, retries, and visible execution errors | Deciding whether a loan is overdue, who the borrower is, or whether a write-back is a duplicate |
 
-Clerk proves who the caller is. Convex profiles keyed by Clerk subject own the application role and trusted-lender flag. New profiles default to `user`. Demo admin assignment uses documented setup or a server-side maintenance path, not a product role editor.
+Clerk proves who the caller is. Convex profiles keyed by Clerk subject own the application role and trusted-lender flag. The authenticated shell calls `profiles.ensureCurrent` before profile-dependent queries. That mutation alone creates a missing profile with role `user` and `trustedLender: false`. Demo admin assignment uses documented setup or a server-side maintenance path, not a product role editor.
 
 ## Logical modules
 
@@ -36,12 +36,28 @@ Names may follow Convex conventions, but responsibilities must remain separate.
 | `auth` | Resolve Clerk identity to a Convex profile; require authenticated user or admin; never accept role or user ID from browser input. |
 | `tools` | Public allowlist query, authenticated catalog, My listings, validated create/edit, owner/admin soft delete, and server-derived availability. |
 | `loans` | My requests, Incoming requests, admin all-loans query, date/conflict checks, and explicit request/approve/decline/return mutations. |
-| `profiles` | Current profile and admin-only one-way trusted-lender update. |
+| `profiles` | Idempotent current-profile initialization, current profile reads, and admin-only one-way trusted-lender update. |
 | `notifications` | Recipient-scoped reads and internal creation from verified automation source data. |
 | `automation` | Store outbound events, call the configured n8n webhook, verify signed HTTP requests, expose overdue loans, and apply idempotent write-backs. |
 | `http` | Register only the narrow signed automation routes. |
 
 Internal Convex functions are used for scheduled or HTTP work that must not be callable as public client functions. The outbound action receives an internal automation-event reference and reloads authoritative data. It does not accept a browser-supplied recipient or status.
+
+## Authenticated profile initialization
+
+`profiles.ensureCurrent` is a public authenticated Convex mutation with an exact empty argument object. The authenticated App Router dashboard shell calls it once after Clerk authentication and waits for success before issuing profile-dependent queries or rendering protected actions. The shell owns this call. Protected feature queries and mutations do not create profiles implicitly.
+
+The mutation follows this contract in one Convex transaction:
+
+1. Obtain Convex identity and reject when it is absent.
+2. Derive the Clerk subject from that identity. Do not read subject, role, or trusted status from arguments or browser claims.
+3. Query the indexed Clerk-subject field.
+4. If one profile exists, return its profile ID, role, and trusted-lender flag unchanged.
+5. If none exists, insert one profile with that subject, `role: "user"`, and `trustedLender: false`, then return the same narrow projection.
+
+The equality lookup and insert occur in one mutation so Convex transactional conflict detection serializes concurrent first calls for the same indexed subject. Retried calls re-read and return the committed profile. Exactly one logical profile may exist per Clerk subject. Tests must issue concurrent first calls and assert that all calls resolve to the same profile ID and only one profile is stored.
+
+The mutation cannot promote an admin, choose a subject, or set trusted status. Admin promotion remains a documented server-side setup step. Other protected functions reject a missing profile, which exposes a broken shell sequence instead of creating identity state from unrelated operations.
 
 ## Data model and indexes
 
@@ -49,11 +65,11 @@ The Developer owns the final schema syntax. The following fields and indexes are
 
 ### `profiles`
 
-- Clerk subject, unique and indexed.
+- Clerk subject, indexed and logically unique through `profiles.ensureCurrent`.
 - `role`: `user` or `admin`.
 - `trustedLender`: boolean, default false.
 
-No public query projects a profile record, Clerk subject, or email. Email, phone, and address are not required and are not stored for this assignment.
+Convex indexes are not declared unique constraints. The indexed equality read and insert in one mutation, plus transactional conflict handling, establish one profile per subject and must have a concurrency test. No public query projects a profile record, Clerk subject, or email. Email, phone, and address are not required and are not stored for this assignment.
 
 ### `tools`
 
@@ -87,26 +103,27 @@ An index supports recipient-scoped reads. Notification text is rendered from nar
 
 ### `automationEvents`
 
-- Unique `eventId`, indexed.
+- Event ID, indexed and logically unique per effect.
 - Event type and direction.
 - Target references such as loan, recipient, and source event.
 - Processing state and timestamps.
 - Narrow outcome or error summary without secrets.
 
-A unique index plus a transaction-time lookup enforces idempotency. Convex stores an outbound borrow event before scheduling its delivery. The notification write-back resolves its recipient, status, and loan from this stored source event.
+An indexed event-ID lookup plus a transaction-time check enforces logical uniqueness; a Convex index is not a declared unique constraint. Convex stores an outbound borrow event before scheduling its delivery. The notification write-back resolves its recipient, status, and loan from this stored source event. An inbound write-back reserves its derived event ID only when its notification and successful processing event commit atomically. A rejected first attempt stores no processing event under that ID.
 
 ## Authorization and state enforcement
 
 Every sensitive Convex query, mutation, action, and HTTP endpoint enforces its boundary on the server.
 
 1. Public catalog is the sole unauthenticated data query. It constructs an allowlist object with `name` and `category` only.
-2. Authenticated functions resolve the Clerk subject and current profile in Convex. Missing identity or profile is rejected.
-3. Owner-scoped functions compare the resolved profile ID with stored ownership. They never compare against a caller-provided owner ID.
-4. Admin functions check the stored Convex profile role. Browser claims and hidden UI are not authority.
-5. Loan mutations expose intent-specific operations. There is no public `setStatus` mutation.
-6. Availability and date conflicts are recomputed in request and approval transactions. The client does not submit availability.
-7. HTTP automation routes have no Clerk fallback. They require the signed envelope below, validate the route-specific schema, and use server-loaded loan or source-event data for recipients and outcomes.
-8. Internal scheduled functions are not public exports and load their inputs from stored IDs.
+2. `profiles.ensureCurrent` requires Clerk identity, derives the subject, and may create only the default profile described above. It rejects missing identity.
+3. Every other authenticated function resolves the Clerk subject and current profile in Convex. Missing identity or profile is rejected.
+4. Owner-scoped functions compare the resolved profile ID with stored ownership. They never compare against a caller-provided owner ID.
+5. Admin functions check the stored Convex profile role. Browser claims and hidden UI are not authority.
+6. Loan mutations expose intent-specific operations. There is no public `setStatus` mutation.
+7. Availability and date conflicts are recomputed in request and approval transactions. The client does not submit availability.
+8. HTTP automation routes have no Clerk fallback. They require the signed envelope below, validate the route-specific schema, recompute write-back event IDs, and use server-loaded loan or source-event data for recipients and outcomes.
+9. Internal scheduled functions are not public exports and load their inputs from stored IDs.
 
 Admin role adds delete-any, all-loans read, and trusted-lender marking. Soft deletion blocks new requests and approval but preserves existing loan authorization and reminders. Admin role does not bypass another lender's approval, decline, return, or edit ownership.
 
@@ -233,9 +250,10 @@ A unit test can set receiver time to `1735689600` to pass freshness. The receive
 5. Parse JSON. Require exactly the envelope fields and the route-specific payload schema.
 6. Require body version `1`, body timestamp equal to the header timestamp, and body event ID equal to the header event ID.
 7. Require the route-specific type.
-8. Apply authorization, current-state checks, and idempotency before the side effect.
+8. For a write-back route, recompute the expected event ID from validated payload fields with the route-specific pure helper below. Require exact byte-for-byte string equality between that expected ID and the already matched envelope/header ID. Reject a mismatch before an idempotency lookup or side effect.
+9. Pass the recomputed event ID into the duplicate-first transaction described under Idempotency and concurrency. Non-write-back routes continue to their route-specific authorization and state checks.
 
-Authentication, freshness, and schema failures return a non-2xx response and create no notification or automation activity. Retry attempts keep the stable event ID but may use a new timestamp, body serialization, and signature.
+Authentication, freshness, schema, type, or derived-ID failures return a non-2xx response and create no notification or automation activity. Retry attempts keep the stable event ID but may use a new timestamp, body serialization, and signature.
 
 ## Endpoint and webhook contracts
 
@@ -270,6 +288,7 @@ Convex commits the loan transition and source `automationEvents` record before a
 - Method and path: `POST /automation/borrow-notifications`.
 - Type: `borrow.notification.persist`.
 - Stable event ID: `borrow-notification:<sourceEventId>`.
+- Required derivation: `borrowNotificationEventId(sourceEventId)` returns the exact string `"borrow-notification:" + sourceEventId` without case conversion, trimming, or other normalization.
 
 Payload:
 
@@ -279,13 +298,15 @@ Payload:
 }
 ```
 
-After signature verification, Convex loads the source outbound event and derives the recipient, kind, loan, tool display, and status. It does not trust n8n to choose them. In one mutation, Convex checks the write-back event ID, inserts at most one notification and one processing event, and returns:
+After signature and route-schema verification, Convex computes `borrowNotificationEventId(payload.sourceEventId)` and requires it to equal the signed envelope/header event ID. A valid signature with an alternate ID is rejected before a lookup or side effect.
+
+The write-back mutation first checks that recomputed ID for a successful processing event. If found, it returns HTTP 200 with `duplicate: true` without reloading mutable loan state. Otherwise it loads the source outbound event and derives the recipient, kind, loan, tool display, and status. It does not trust n8n to choose them. It atomically inserts at most one notification and one successful processing event, then returns:
 
 ```json
 {"ok":true,"duplicate":false}
 ```
 
-A retry of an already successful ID returns HTTP 200 with `duplicate: true` and creates nothing.
+Concurrent first calls serialize to one insertion and safe duplicate responses.
 
 ### n8n to Convex: get overdue loans
 
@@ -321,6 +342,7 @@ The response has no owner identity, Clerk subject, email, phone, address, descri
 - Method and path: `POST /automation/overdue-reminders`.
 - Type: `overdue.reminder.persist`.
 - Stable event ID: `overdue-reminder:<loanId>:<reminderDate>`.
+- Required derivation: `overdueReminderEventId(loanId, reminderDate)` returns the exact string `"overdue-reminder:" + loanId + ":" + reminderDate` without case conversion, trimming, or other normalization.
 
 Payload:
 
@@ -331,24 +353,31 @@ Payload:
 }
 ```
 
-Convex verifies that `reminderDate` is the current UTC date and that the server-loaded loan is still approved, unreturned, and overdue. It derives the borrower and notification data. In one mutation it inserts at most one reminder notification and one successful automation record for the event ID. The response is:
+After signature and route-schema verification, Convex computes `overdueReminderEventId(payload.loanId, payload.reminderDate)` and requires it to equal the signed envelope/header event ID. A valid signature with an alternate ID is rejected before a lookup or side effect.
+
+The write-back mutation first checks that recomputed ID for a successful processing event. If found, it returns HTTP 200 with `duplicate: true` without checking whether the loan is still overdue or returned. Otherwise Convex verifies that `reminderDate` is the current UTC date and that the server-loaded loan is still approved, unreturned, and overdue. It derives the borrower and notification data. In one transaction it inserts at most one reminder notification and one successful processing event. The first success response is:
 
 ```json
 {"ok":true,"duplicate":false}
 ```
 
-A retry of a successful event returns HTTP 200 with `duplicate: true` and creates nothing. A different UTC reminder date has a different event ID, so a still-overdue borrower can receive the required daily reminder.
+If the first attempt has invalid current state, it returns a non-2xx response and writes neither a notification nor a processing event, so the event ID is not reserved. A successful retry returns HTTP 200 with `duplicate: true` and creates nothing even if the loan was returned after the first success. A different UTC reminder date has a different event ID, so a still-overdue borrower can receive the required daily reminder.
 
 ## Idempotency and concurrency
 
-- Event IDs identify effects, not transport attempts. A retry never invents a new ID.
-- Borrow creation or status transition stores one source event after the state change. Retried delivery references that source event.
-- Borrow-notification write-back uses `borrow-notification:<sourceEventId>`.
-- Daily reminder write-back uses `overdue-reminder:<loanId>:<UTC reminder date>`.
-- Convex checks the indexed event ID and creates the notification plus automation outcome in one transaction. Concurrent repeats result in one successful insertion and safe duplicate responses.
-- Duplicate success is HTTP 200 because n8n should stop retrying an effect that already happened.
-- Failed validation or current-state checks do not reserve the event ID as successful. The error remains visible to n8n and may be retried after the cause is fixed.
-- The loan status and due state are reloaded for each write-back. A signed request is authenticated automation input, not authority over current state.
+Event IDs identify effects, not transport attempts. A retry never invents a new ID. Borrow creation or status transition stores one source event after the state change, and retried delivery references it.
+
+Write-back IDs are server-derived. The shared pure helpers are `borrowNotificationEventId(sourceEventId)` and `overdueReminderEventId(loanId, reminderDate)`. After signature and schema verification, Convex recomputes the applicable ID and requires exact equality with the signed envelope/header ID. The recomputed value, not a separately trusted header value, is the lookup key.
+
+Each write-back transaction uses this order:
+
+1. Look up the successful processing event by the validated, recomputed event ID.
+2. If it exists, return HTTP 200 `{ "ok": true, "duplicate": true }` immediately. Do not re-evaluate mutable loan, due, recipient, or source state, and do not insert a record.
+3. If it does not exist, load authoritative records and validate current route-specific state.
+4. If current state is invalid, return a non-2xx error and insert neither the notification nor a processing event. The ID remains unreserved.
+5. If current state is valid, insert one notification and one successful processing event atomically, then return HTTP 200 `{ "ok": true, "duplicate": false }`.
+
+The indexed lookup and inserts share one Convex transaction. Concurrent first calls for one derived ID conflict and retry. One call commits the effect; every other call then follows step 2. A successful reminder followed by a loan return still follows step 2 when retried. A first reminder attempt against a returned or otherwise non-overdue loan follows step 4 and leaves no event record. A signed request is authenticated automation input, not authority over event identity or current state.
 
 ## n8n workflow boundaries
 
@@ -386,13 +415,16 @@ Real values stay in ignored `.env` files, Convex environment configuration, or n
 The following behavior needs independent tests or execution evidence before acceptance:
 
 - public projection has exactly the allowed fields;
+- unauthenticated profile initialization rejects, a first call creates default user state, repeats return the same profile unchanged, concurrent first calls leave one profile, and callers cannot select subject, role, or trusted status;
 - every owner, borrower, and admin denial path in the PRD;
 - invalid dates, conflicts, and every invalid transition;
 - current and future availability derivation;
 - valid signatures in each direction;
 - missing, malformed, wrong, stale, and future signatures;
 - body/header mismatch and body reserialization after signing;
-- duplicate borrow and reminder write-backs under retry;
-- current-state rejection for a no-longer-overdue loan;
+- validly signed write-backs with alternate event IDs reject before side effects;
+- repeated and concurrent borrow and reminder write-backs create one notification and successful processing event;
+- a successful reminder, later loan return, and identical retry returns HTTP 200 duplicate without another record;
+- a first write-back for a no-longer-overdue loan rejects without reserving its derived event ID;
 - both workflow JSON files parse and import into the documented n8n version;
 - n8n manual positive execution and visible failure path, when local credentials and services are available.

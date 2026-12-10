@@ -12,7 +12,7 @@ A later reviewer may change an item to `PASS` only with a committed artifact and
 |---|---|---|---|---|
 | S-01 | Next.js with App Router | `app/**`, package configuration | Production build plus route inspection | PLANNED |
 | S-02 | TypeScript with strict boundary validation | TypeScript configuration, application and Convex source | Strict typecheck command and boundary tests | PLANNED |
-| S-03 | Clerk authentication | Clerk provider, middleware, sign-in route, Convex auth configuration | Sign-in browser trace and unauthenticated denial tests | PLANNED |
+| S-03 | Clerk authentication | Clerk provider, middleware, sign-in route, Convex auth configuration, authenticated shell initialization | Sign-in trace, shell-before-protected-query trace, and unauthenticated denial tests | PLANNED |
 | S-04 | Convex data layer and backend logic | `convex/**` | Typecheck, behavior tests, and local query/mutation evidence | PLANNED |
 | S-05 | Self-hosted n8n through Docker Compose | `docker-compose.yml`, `n8n/**` | Fresh container startup, recorded n8n version, health/access evidence | PLANNED |
 | PUB-01 | Public brand is `LendLoop` | Public App Router page | Browser screenshot or trace | PLANNED |
@@ -56,6 +56,7 @@ A later reviewer may change an item to `PASS` only with a committed artifact and
 | AUTH-10 | Authorization is enforced in Convex actions | Internal/public action boundaries | Export inventory, source review, and direct-call denial tests where callable | PLANNED |
 | AUTH-11 | Authorization is enforced in Convex HTTP endpoints | Signed automation routes | Unsigned, bad-signature, stale, future, schema, and state rejection tests | PLANNED |
 | AUTH-12 | React visibility is not treated as authorization | UI plus Convex enforcement | Direct function/HTTP adversarial tests that bypass UI | PLANNED |
+| AUTH-13 | Authenticated profile initialization has one idempotent owner | No-argument `profiles.ensureCurrent`, indexed subject lookup, and authenticated dashboard-shell gate | Unauthenticated rejection; default `user` and false trusted flag; repeat returns same unchanged profile; concurrent first calls store one profile; caller cannot choose subject, role, or trusted status | PLANNED |
 | STATE-01 | Tool state and availability are server-owned | Tool lifecycle and availability functions | Soft-delete, conflict, current status, and no-client-boolean tests | PLANNED |
 | STATE-02 | Request/loan transitions are controlled and minimal | `pending`, `approved`, `declined`, `returned` validators and intent mutations | Full valid/invalid transition table tests | PLANNED |
 | STATE-03 | Invalid date ranges reject cleanly | UTC date parser and request mutation | Past start, malformed date, end-before-start, and overlap tests | PLANNED |
@@ -95,8 +96,8 @@ A later reviewer may change an item to `PASS` only with a committed artifact and
 | SEC-08 | Messages more than 300 seconds in the future reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds future | PLANNED |
 | SEC-09 | Real secrets stay only in ignored `.env` files or n8n credentials | `.gitignore`, `.env.example`, Convex/n8n setup docs | Tracked-file and Git-history secret scans | PLANNED |
 | SEC-10 | Workflow JSON contains no serialized secret | Both workflow exports | Secret-pattern scan and manual credential-field inspection | PLANNED |
-| REL-01 | Reminder write-backs are idempotent under retry | Stable per-loan/day event ID, indexed automation event, atomic Convex mutation | Concurrent or repeated request test proving one notification and event | PLANNED |
-| REL-02 | Borrow notification write-backs are safe under retry | Stable source/write-back IDs and atomic Convex mutation | Repeated request test proving one notification and event | PLANNED |
+| REL-01 | Reminder write-backs are idempotent under retry | Server-derived per-loan/day event ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection; concurrent first calls create one notification/event; success then return then retry yields HTTP 200 duplicate; first invalid state reserves no ID | PLANNED |
+| REL-02 | Borrow notification write-backs are safe under retry | Server-derived source/write-back ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection plus repeated and concurrent calls proving one notification/event and safe duplicate response | PLANNED |
 | REL-03 | Retries, an error workflow, or both are configured | n8n workflow settings/routes and `n8n/README.md` | Imported workflow inspection and forced failure execution | PLANNED |
 | REL-04 | Failures are visible in n8n and documented, not swallowed | n8n execution behavior and docs | Failed execution screenshot/trace or exact blocker; docs review | PLANNED |
 | OPT-01 | Recent automation activity on a loan | Optional UI only if core is complete | UI evidence if implemented | OPTIONAL, NONBLOCKING |
@@ -132,11 +133,13 @@ The final gate must record commands, exit codes, and counts where available for:
 - production build;
 - public and authenticated browser checks;
 - authorization denial checks;
+- profile initialization denial, default values, unchanged repeat, forbidden input, shell ownership, and concurrent single-record checks;
 - both workflow JSON parse checks;
 - both workflow imports into the documented n8n version;
 - positive and negative HMAC checks in both directions;
 - 300-second boundary and 301-second stale/future rejection;
-- duplicate write-backs;
+- validly signed write-backs with mismatched derived event IDs;
+- duplicate-first write-backs after mutable loan-state change, concurrent first calls, and invalid-first no-reservation behavior;
 - forced n8n failure visibility;
 - Docker Compose configuration and startup;
 - tracked-file, workflow-export, and Git-history secret scans;
