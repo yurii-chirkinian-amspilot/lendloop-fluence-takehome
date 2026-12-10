@@ -1,6 +1,6 @@
 # LendLoop n8n workflows
 
-These exports implement the Phase 5 candidate contract in [`orchestration/handoffs/developer-phase4-automation-contract.md`](../orchestration/handoffs/developer-phase4-automation-contract.md), SHA-256 `197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32`. PM reapproval is pending:
+These exports implement the [Phase 5 contract](../orchestration/handoffs/developer-phase4-automation-contract.md), exact SHA-256 `197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32`, which PM reapproved at commit `75089d2`; see the [Phase 5 contract reapproval pass](../orchestration/handoffs/pm-phase5-contract-reapproval-pass.md):
 
 - `workflows/borrow-request-notification.json` verifies the signed Convex webhook and requests a server-derived mock notification.
 - `workflows/daily-overdue-reminder.json` runs at 00:00 UTC, gets overdue loans, and requests one server-derived reminder per loan and UTC date.
