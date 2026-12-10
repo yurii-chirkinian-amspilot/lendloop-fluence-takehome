@@ -10,6 +10,7 @@
 
 import type * as auth from "../auth.js";
 import type * as loans from "../loans.js";
+import type * as notifications from "../notifications.js";
 import type * as policy from "../policy.js";
 import type * as profiles from "../profiles.js";
 import type * as tools from "../tools.js";
@@ -23,6 +24,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
   loans: typeof loans;
+  notifications: typeof notifications;
   policy: typeof policy;
   profiles: typeof profiles;
   tools: typeof tools;
