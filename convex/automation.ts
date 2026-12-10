@@ -476,6 +476,12 @@ async function verifiedEnvelope(
   | { ok: false; response: Response }
 > {
   const url = new URL(request.url);
+  if (request.headers.has("content-encoding")) {
+    return {
+      ok: false,
+      response: jsonResponse(400, { code: "CONTENT_ENCODING_NOT_ALLOWED" }),
+    };
+  }
   if (
     request.method !== "POST" ||
     url.pathname !== path ||

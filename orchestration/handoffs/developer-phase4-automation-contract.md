@@ -2,7 +2,7 @@
 
 Date: 2026-12-10
 Owner: Developer
-Status: implementation candidate awaiting PM contract approval
+Status: focused Content-Encoding revision awaiting a new PM contract hash approval
 
 This file is the exact implementation handoff for the n8n Builder. It does not claim n8n import or execution. `docs/architecture.md` remains the approved product contract; the details below identify the implemented Convex names, responses, and retry behavior.
 
@@ -28,6 +28,7 @@ All signed requests use:
 - exact route path listed below;
 - no query string and no unlisted trailing slash;
 - exact `Content-Type: application/json`;
+- no `Content-Encoding` header; receivers reject the header's presence with `CONTENT_ENCODING_NOT_ALLOWED` before reading or hashing the body, including values such as `identity`, `gzip`, and `br`;
 - UTF-8 request body bytes;
 - SHA-256 body hash and HMAC-SHA256 signature;
 - lowercase hexadecimal digests.
@@ -255,7 +256,7 @@ Duplicate lookup occurs before mutable loan state. A successful reminder followe
 
 Verification order is fixed:
 
-1. exact request method/path/query/content type and strict three-header grammar;
+1. exact request method/path/query/content type, absence of `Content-Encoding`, and strict three-header grammar;
 2. inclusive timestamp freshness;
 3. exact raw-body hash, HMAC, lowercase hex decode, constant-time digest comparison;
 4. JSON parse and exact envelope fields;
@@ -267,7 +268,7 @@ Verification order is fixed:
 
 Authentication, freshness, signature, envelope, payload, or derived-ID failures happen before side effects. Error responses are non-2xx JSON containing only a narrow `code`. Implemented codes include:
 
-- `INVALID_REQUEST`, `INVALID_HEADERS`, `STALE_TIMESTAMP`, `INVALID_SIGNATURE`;
+- `INVALID_REQUEST`, `CONTENT_ENCODING_NOT_ALLOWED`, `INVALID_HEADERS`, `STALE_TIMESTAMP`, `INVALID_SIGNATURE`;
 - `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `EVENT_ID_MISMATCH`;
 - `EVENT_ID_CONFLICT`, `SOURCE_EVENT_NOT_FOUND`, `SOURCE_EVENT_INVALID`;
 - `LOAN_NOT_FOUND`, `TOOL_NOT_FOUND`, `INVALID_REMINDER_DATE`, `LOAN_NOT_OVERDUE`;
@@ -283,4 +284,4 @@ No current-user/admin activity UI or query was added. Required state already rem
 
 ## Developer evidence
 
-`tests/automation.test.ts` covers the fixed vector, 300/301-second boundaries, malformed/missing/bad signatures, path/raw-byte binding, exact envelopes and payloads, alternate IDs, overdue projection, repeated/concurrent write-backs, invalid-first behavior, state-change-after-success duplicates, server-derived recipients/content, minimal outbound payload, source-event generation, successful signed delivery, and recorded retryable failure.
+`tests/automation.test.ts` covers the fixed vector, 300/301-second boundaries, malformed/missing/bad signatures, path/raw-byte binding, exact envelopes and payloads, alternate IDs, overdue projection, repeated/concurrent write-backs, invalid-first behavior, state-change-after-success duplicates, server-derived recipients/content, minimal outbound payload, source-event generation, successful signed delivery, recorded retryable failure, and rejection of `identity`, `gzip`, and `br` Content-Encoding headers across all three routes with no effects. This contract revision requires a new PM SHA-256 approval before Builder use.

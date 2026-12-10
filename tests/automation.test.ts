@@ -346,6 +346,118 @@ describe("signed automation HTTP routes", () => {
     expect((await t.fetch(path, wrongContentType)).status).toBe(400);
   });
 
+  test("rejects every Content-Encoding before effects on all signed routes", async () => {
+    const t = app.createTest();
+    const { owner, borrower, toolId } = await createToolAndProfiles(t);
+    const { overdueLoanId, sourceEventId } = await t.run(async (ctx) => {
+      const borrowLoanId = await ctx.db.insert("loans", {
+        toolId,
+        ownerProfileId: owner.profileId,
+        borrowerProfileId: borrower.profileId,
+        startDate: utcDateIn(2),
+        endDate: utcDateIn(3),
+        status: "pending",
+        createdAt: 1,
+      });
+      const sourceEventId = automation.outboundBorrowEventId(borrowLoanId, "pending");
+      await ctx.db.insert("automationEvents", {
+        eventId: sourceEventId,
+        type: "borrow.request.created",
+        direction: "outbound",
+        loanId: borrowLoanId,
+        recipientProfileId: owner.profileId,
+        loanStatusSnapshot: "pending",
+        processingState: "pending",
+        createdAt: 1,
+        attemptCount: 0,
+      });
+      const overdueLoanId = await ctx.db.insert("loans", {
+        toolId,
+        ownerProfileId: owner.profileId,
+        borrowerProfileId: borrower.profileId,
+        startDate: utcDateIn(-4),
+        endDate: utcDateIn(-2),
+        status: "approved",
+        createdAt: 2,
+      });
+      return { overdueLoanId, sourceEventId };
+    });
+    const borrowEventId = borrowNotificationEventId(sourceEventId);
+    const reminderDate = utcDateIn(0);
+    const reminderEventId = overdueReminderEventId(overdueLoanId, reminderDate);
+    const scanEventId = `overdue-scan:${reminderDate}:content-encoding`;
+    const routes = [
+      {
+        path: "/automation/overdue-loans",
+        type: "overdue.scan.request",
+        eventId: scanEventId,
+        payload: {},
+      },
+      {
+        path: "/automation/borrow-notifications",
+        type: "borrow.notification.persist",
+        eventId: borrowEventId,
+        payload: { sourceEventId },
+      },
+      {
+        path: "/automation/overdue-reminders",
+        type: "overdue.reminder.persist",
+        eventId: reminderEventId,
+        payload: { loanId: overdueLoanId, reminderDate },
+      },
+    ];
+    const encodings = [
+      { name: "Content-Encoding", value: "identity" },
+      { name: "content-encoding", value: "gzip" },
+      { name: "CONTENT-ENCODING", value: "br" },
+    ];
+    const before = await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+      loans: await ctx.db.query("loans").collect(),
+    }));
+
+    for (const route of routes) {
+      for (const encoding of encodings) {
+        const init = await signedInit(
+          route.path,
+          route.type,
+          route.eventId,
+          route.payload,
+        );
+        init.headers = {
+          ...(init.headers as Record<string, string>),
+          [encoding.name]: encoding.value,
+        };
+        const response = await t.fetch(route.path, init);
+        expect(response.status).not.toBe(200);
+        expect(await responseJson(response)).toEqual({
+          code: "CONTENT_ENCODING_NOT_ALLOWED",
+        });
+      }
+    }
+
+    expect(await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+      loans: await ctx.db.query("loans").collect(),
+    }))).toEqual(before);
+
+    for (const route of routes) {
+      const response = await t.fetch(
+        route.path,
+        await signedInit(route.path, route.type, route.eventId, route.payload),
+      );
+      expect(response.status).toBe(200);
+    }
+    const afterPositive = await t.run(async (ctx) => ({
+      events: await ctx.db.query("automationEvents").collect(),
+      notifications: await ctx.db.query("notifications").collect(),
+    }));
+    expect(afterPositive.events).toHaveLength(before.events.length + 2);
+    expect(afterPositive.notifications).toHaveLength(2);
+  });
+
   test("rejects a validly signed alternate borrow write-back ID before side effects", async () => {
     const t = app.createTest();
     const sourceEventId = "source-event";
