@@ -1,9 +1,23 @@
 {
   "runDateUtc": "2026-12-10",
   "contract": {
-    "reapprovalBase": "5425adc77646cd9bedac476776fdc73c1504e6b4",
-    "sha256": "23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6",
-    "contentEncodingRule": "Content-Encoding must be absent in both directions"
+    "candidateReviewBase": "f9d74e5ce96493596e56082cf0a89a63191ed2f1",
+    "sha256": "197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32",
+    "approvalStatus": "pending PM reapproval",
+    "contentEncodingRule": "Content-Encoding must be absent in both directions",
+    "bodyBytesInclusive": [
+      1,
+      65536
+    ],
+    "verificationOrder": [
+      "metadata",
+      "headers",
+      "freshness",
+      "configuration",
+      "body acquisition",
+      "body limit",
+      "hash and HMAC"
+    ]
   },
   "n8n": {
     "version": "3.5.6",
@@ -15,8 +29,14 @@
   "deterministicFreshnessBoundary": {
     "workflowPath": "n8n/workflows/borrow-request-notification.json",
     "nodeName": "Verify Raw Event and Sign Write-back",
-    "exportedNodeSourceSha256": "c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80",
+    "exportedNodeSourceSha256": "5689da709ef98ee9a7c41a048cfa5b10d4f637b3a57fb8ed7d835024e7af6b44",
     "controlledVerifierClock": true,
+    "missingConfigurationBoundary": {
+      "result": "rejected",
+      "rejectionCode": "LENDLOOP_REJECTED:AUTOMATION_NOT_CONFIGURED",
+      "rawBodyAccessor": "independent fail-if-called sentinel",
+      "rawBodyReads": 0
+    },
     "cases": [
       {
         "name": "past-exact-300",
@@ -133,7 +153,7 @@
     {
       "path": "n8n/evidence/raw/borrow-positive.json",
       "bytes": 289,
-      "sha256": "78b13f62c0f29bb3958e628f875a6e557fd14476e5044f5f9e4618174db859e6"
+      "sha256": "7b3020518913a3932b43f68aa23c7027d922945b73b491d668ab8a22f626da5a"
     },
     {
       "path": "n8n/evidence/raw/borrow-malformed.json",
@@ -143,17 +163,17 @@
     {
       "path": "n8n/evidence/raw/overdue-scan.json",
       "bytes": 117,
-      "sha256": "2d35b1df4aec47e6176e0e3c82108a143a2eaacb0b32ab10cb53d3c202d2fc5b"
+      "sha256": "ad297326d0f4f9be657e3a0388272dda04b3f260c7156d9abe96e171b2fc0c60"
     },
     {
       "path": "n8n/evidence/raw/overdue-reminder.json",
       "bytes": 193,
-      "sha256": "203b8ca9224932cfc2bb26806c33b9f203e7f35226dff4bf98900438b911b2a3"
+      "sha256": "8e7fc2ba3aa88176a3039a50abfaa21451cdeb22ac62ed00d0f0a1b8f001f98a"
     },
     {
       "path": "n8n/evidence/raw/borrow-writeback.json",
       "bytes": 209,
-      "sha256": "4f3506587b6be4c4866b36e03061916fcf0e6ac3377a0297f61c9ba341f586be"
+      "sha256": "eb20f1e3db2a3a2c7874a9037a05ca7d569d5769536934081e1e7e9924b193e8"
     }
   ],
   "claims": {

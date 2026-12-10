@@ -3,11 +3,25 @@ const TIMESTAMP_PATTERN = /^(0|[1-9][0-9]*)$/;
 const EVENT_ID_PATTERN = /^[\x20-\x7e]{1,200}$/;
 const SIGNATURE_PATTERN = /^v1=([0-9a-f]{64})$/;
 
+export const SIGNED_BODY_MAX_BYTES = 65_536;
+
 export type SigningHeaders = {
   timestamp: string | null;
   eventId: string | null;
   signature: string | null;
 };
+
+export type PrevalidatedSigningHeaders = {
+  ok: true;
+  timestamp: number;
+  timestampHeader: string;
+  eventId: string;
+  suppliedDigest: Uint8Array;
+};
+
+export type SigningPrevalidation =
+  | PrevalidatedSigningHeaders
+  | { ok: false; code: "INVALID_HEADERS" | "STALE_TIMESTAMP" };
 
 export type SignatureVerification =
   | { ok: true; timestamp: number; eventId: string }
@@ -88,14 +102,10 @@ export async function signRawBody(
   return `v1=${digest}`;
 }
 
-export async function verifyRawBodySignature(
-  secret: string,
+export function prevalidateSigningHeaders(
   headers: SigningHeaders,
-  method: "POST",
-  path: string,
-  rawBodyBytes: Uint8Array,
   nowUnixSeconds: number,
-): Promise<SignatureVerification> {
+): SigningPrevalidation {
   const { timestamp, eventId, signature } = headers;
   if (
     timestamp === null ||
@@ -110,35 +120,71 @@ export async function verifyRawBodySignature(
   if (signatureMatch === null) return { ok: false, code: "INVALID_HEADERS" };
 
   const timestampBigInt = BigInt(timestamp);
+  const parsedTimestamp = Number(timestampBigInt);
+  if (!Number.isSafeInteger(parsedTimestamp)) {
+    return { ok: false, code: "INVALID_HEADERS" };
+  }
   const nowBigInt = BigInt(Math.floor(nowUnixSeconds));
   const difference = nowBigInt >= timestampBigInt
     ? nowBigInt - timestampBigInt
     : timestampBigInt - nowBigInt;
   if (difference > 300n) return { ok: false, code: "STALE_TIMESTAMP" };
 
+  const suppliedDigest = decodeLowerHex(signatureMatch[1]!);
+  if (suppliedDigest === null || suppliedDigest.length !== 32) {
+    return { ok: false, code: "INVALID_HEADERS" };
+  }
+  return {
+    ok: true,
+    timestamp: parsedTimestamp,
+    timestampHeader: timestamp,
+    eventId,
+    suppliedDigest,
+  };
+}
+
+export async function verifyPrevalidatedRawBodySignature(
+  secret: string,
+  headers: PrevalidatedSigningHeaders,
+  method: "POST",
+  path: string,
+  rawBodyBytes: Uint8Array,
+): Promise<SignatureVerification> {
   const expectedHeader = await signRawBody(
     secret,
-    timestamp,
-    eventId,
+    headers.timestampHeader,
+    headers.eventId,
     method,
     path,
     rawBodyBytes,
   );
-  const actualDigest = decodeLowerHex(signatureMatch[1]!);
   const expectedDigest = decodeLowerHex(expectedHeader.slice(3));
   if (
-    actualDigest === null ||
     expectedDigest === null ||
-    !constantTimeEqual(actualDigest, expectedDigest)
+    !constantTimeEqual(headers.suppliedDigest, expectedDigest)
   ) {
     return { ok: false, code: "INVALID_SIGNATURE" };
   }
+  return { ok: true, timestamp: headers.timestamp, eventId: headers.eventId };
+}
 
-  const parsedTimestamp = Number(timestampBigInt);
-  if (!Number.isSafeInteger(parsedTimestamp)) {
-    return { ok: false, code: "INVALID_HEADERS" };
-  }
-  return { ok: true, timestamp: parsedTimestamp, eventId };
+export async function verifyRawBodySignature(
+  secret: string,
+  headers: SigningHeaders,
+  method: "POST",
+  path: string,
+  rawBodyBytes: Uint8Array,
+  nowUnixSeconds: number,
+): Promise<SignatureVerification> {
+  const prevalidated = prevalidateSigningHeaders(headers, nowUnixSeconds);
+  if (!prevalidated.ok) return prevalidated;
+  return await verifyPrevalidatedRawBodySignature(
+    secret,
+    prevalidated,
+    method,
+    path,
+    rawBodyBytes,
+  );
 }
 
 export function borrowNotificationEventId(sourceEventId: string): string {

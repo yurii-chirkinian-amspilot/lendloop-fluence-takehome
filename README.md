@@ -4,24 +4,89 @@ A small Fluence take-home project: a neighborhood tool-lending board built with 
 
 The assignment source of truth is [`docs/master-brief.md`](docs/master-brief.md). The application includes the public catalog, Clerk/Convex authenticated dashboard, owner-scoped listing management, controlled borrowing transitions, admin operations, a recipient-scoped mock-notification view, the signed Convex automation contract, and two importable self-hosted n8n workflows.
 
+## Current status
+
+The locally executable gate passes: lint, strict typecheck, 35/35 tests, production build, anonymous Convex preparation, and fresh n8n 3.5.6 import/execution have recorded evidence. **Full acceptance remains BLOCKED** because real Clerk/provider credentials and a browser runtime were unavailable. Hosted Convex-to-real-n8n, interactive account-backed Convex initialization, staging, and production are **NOT RUN / NOT DEPLOYED**. Local Docker automation evidence uses `n8n/tests/mock-convex.mjs` and is not a live integration claim.
+
+See:
+
+- [`docs/final-report.md`](docs/final-report.md) — concise requirement status and remaining blockers;
+- [`docs/qa-test-report.md`](docs/qa-test-report.md) — commands, counts, hashes, and manual browser plan;
+- [`docs/production-notes.md`](docs/production-notes.md) — production topology and controls not yet deployed;
+- [`docs/agent-process.md`](docs/agent-process.md) — factual multi-agent chronology, findings, and skills evidence;
+- [`docs/architecture.md`](docs/architecture.md) and the [approved automation contract](orchestration/handoffs/developer-phase4-automation-contract.md) — technical boundaries.
+
+## Clone and navigate
+
+```bash
+git clone https://github.com/yurii-chirkinian-amspilot/lendloop-fluence-takehome.git
+cd lendloop-fluence-takehome
+npm ci
+```
+
+Public final-candidate publication and anonymous clone/SHA verification are still a Lead-owned handover step. Check [`docs/final-report.md`](docs/final-report.md#publication-and-clone-verification-pending) before treating the default branch as final.
+
 ## Local backend setup
 
-Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex development deployment.
+Prerequisites: Node.js 20.9 or newer, npm 11, a Clerk application, and a Convex account for the normal interactive development path.
+
+First let Convex select or create the deployment and generate its local values:
 
 ```bash
 npm ci
-cp .env.example .env.local
 npx convex init
-npx convex env set CLERK_JWT_ISSUER_DOMAIN <issuer>
+```
+
+Do **not** copy `.env.example` over `.env.local`. Convex writes the real development `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL` selections there. Preserve those generated lines, then edit that same ignored `.env.local` and add only your Clerk values from `.env.example`:
+
+```dotenv
+NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY=<your-development-publishable-key>
+CLERK_SECRET_KEY=<your-development-secret-key>
+CLERK_JWT_ISSUER_DOMAIN=<your-convex-jwt-template-issuer>
+```
+
+Configure Clerk's Convex JWT template, then set backend-only values on the deployment already selected by `convex init`:
+
+```bash
+npx convex env set CLERK_JWT_ISSUER_DOMAIN <your-convex-jwt-template-issuer>
 npx convex env set AUTOMATION_SHARED_SECRET <long-random-local-secret>
 npx convex env set N8N_WEBHOOK_BASE_URL <n8n-base-url>
+```
+
+After initialization and all three backend environment commands succeed, open two terminals at the repository root in this order:
+
+**Terminal A — persistent Convex watcher**
+
+```bash
 npx convex dev
+```
+
+Wait for its initial backend preparation to succeed, then leave it running. `npx convex dev` is a persistent watcher and does not normally return to the shell.
+
+**Terminal B — Next.js development server**
+
+Only after Terminal A has initialized the backend, open Terminal B and run:
+
+```bash
 npm run dev
 ```
 
-Configure Clerk to issue the Convex JWT template, then replace `<issuer>` with that template's issuer URL. `npx convex init` selects or creates the development deployment before the `convex env set` command writes the issuer to that selected Convex backend environment. A `CLERK_JWT_ISSUER_DOMAIN` value in `.env.local` or the invoking shell does **not** set the backend environment value required while Convex prepares `auth.config.ts`. `.env.local` instead holds local Next.js values and Convex CLI deployment selection; keep it ignored. `npx convex dev` regenerates `convex/_generated/**` and pushes the functions after the backend value is set.
+Do not place `npm run dev` after `npx convex dev` in the same shell; the watcher in Terminal A must remain running while Next.js runs in Terminal B.
 
-Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration; `.env.example` contains placeholders. `AUTOMATION_SHARED_SECRET` and `N8N_WEBHOOK_BASE_URL` must be set in the selected Convex backend environment, not only in `.env.local`.
+The normal account-backed `npx convex init` path above is the intended interactive workflow, but account-backed initialization remains **NOT RUN** in repository evidence. The reproducible credential-free push/codegen path is a separate one-shot flow using an anonymous disposable local deployment:
+
+```bash
+npm ci
+CONVEX_AGENT_MODE=anonymous npx convex init
+CONVEX_AGENT_MODE=anonymous npx convex env set CLERK_JWT_ISSUER_DOMAIN https://placeholder.clerk.accounts.dev
+CONVEX_AGENT_MODE=anonymous npx convex env set AUTOMATION_SHARED_SECRET lendloop-public-local-test-secret
+CONVEX_AGENT_MODE=anonymous npx convex env set N8N_WEBHOOK_BASE_URL http://127.0.0.1:5678
+CONVEX_AGENT_MODE=anonymous npx convex dev --once
+```
+
+That anonymous path proves native preparation, push, indexes, and generated-file consistency only; it does not provide a real Clerk session or live n8n delivery. A `CLERK_JWT_ISSUER_DOMAIN` value in `.env.local` or the invoking shell does **not** replace the `convex env set` backend value required while Convex prepares `auth.config.ts`.
+
+Keep actual Clerk, Convex, and automation values only in ignored local environment files or service configuration. `.env.example` contains merge references/placeholders but intentionally omits `CONVEX_DEPLOYMENT` and `NEXT_PUBLIC_CONVEX_URL`. `AUTOMATION_SHARED_SECRET` and `N8N_WEBHOOK_BASE_URL` must be set in the selected Convex backend environment, not only locally.
 
 ## Automation and n8n
 
@@ -67,14 +132,21 @@ This setup is deliberately manual so no Clerk subject, credential, or personal f
 
 ## Verification
 
+Credential-free repository checks:
+
 ```bash
+npm ci
 npm run lint
 npm run typecheck
 npm test
 npm run build
+npm audit --audit-level=high
 node n8n/tests/static-check.mjs
+node n8n/tests/freshness-boundary.mjs
 bash n8n/tests/version-check.sh
 bash n8n/tests/run-docker-integration.sh
 ```
 
-The Convex behavior suite covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, authenticated catalog authorization, derived availability, and the exact two-field public projection. The Docker integration starts from a fresh isolated n8n volume and uses only generated test secrets plus a local mock Convex boundary.
+The final committed suite contains 35 tests across three files. It covers unauthenticated denial, profile defaults/retries/concurrent first calls, owner isolation, normal-user admin denial, admin powers, catalog authorization/projection, availability and loan transitions, bounded signed routes, and idempotent automation write-backs. The Docker integration starts from a fresh isolated n8n volume, imports and publishes both workflows, and uses generated test secrets plus a local mock Convex boundary.
+
+Commands requiring real Clerk/Convex accounts or a browser are intentionally separate and remain blocked/not run; use the QA manual plan rather than treating the credential-free checks as live acceptance. Production prerequisites and release/rollback steps are in [`docs/production-notes.md`](docs/production-notes.md).

@@ -14,9 +14,11 @@ import {
 import {
   borrowNotificationEventId,
   overdueReminderEventId,
+  prevalidateSigningHeaders,
+  SIGNED_BODY_MAX_BYTES,
   signRawBody,
   utf8,
-  verifyRawBodySignature,
+  verifyPrevalidatedRawBodySignature,
 } from "./automationSigning";
 import { currentUtcDate, isUtcCalendarDate } from "./policy";
 import { loanStatus } from "./schema";
@@ -467,6 +469,42 @@ function isExactObject(value: unknown, keys: readonly string[]): value is Record
   return actual.length === expected.length && actual.every((key, index) => key === expected[index]);
 }
 
+type BoundedBodyResult =
+  | { ok: true; bytes: Uint8Array }
+  | { ok: false; code: "EMPTY_BODY" | "BODY_TOO_LARGE" | "INVALID_BODY" };
+
+async function readBoundedRawBody(request: Request): Promise<BoundedBodyResult> {
+  if (request.body === null) return { ok: false, code: "EMPTY_BODY" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value.byteLength === 0) continue;
+      if (size + value.byteLength > SIGNED_BODY_MAX_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, code: "BODY_TOO_LARGE" };
+      }
+      chunks.push(value.slice());
+      size += value.byteLength;
+    }
+  } catch {
+    return { ok: false, code: "INVALID_BODY" };
+  } finally {
+    reader.releaseLock();
+  }
+  if (size === 0) return { ok: false, code: "EMPTY_BODY" };
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return { ok: true, bytes };
+}
+
 async function verifiedEnvelope(
   request: Request,
   path: string,
@@ -476,12 +514,6 @@ async function verifiedEnvelope(
   | { ok: false; response: Response }
 > {
   const url = new URL(request.url);
-  if (request.headers.has("content-encoding")) {
-    return {
-      ok: false,
-      response: jsonResponse(400, { code: "CONTENT_ENCODING_NOT_ALLOWED" }),
-    };
-  }
   if (
     request.method !== "POST" ||
     url.pathname !== path ||
@@ -490,22 +522,39 @@ async function verifiedEnvelope(
   ) {
     return { ok: false, response: jsonResponse(400, { code: "INVALID_REQUEST" }) };
   }
-  const secret = process.env.AUTOMATION_SHARED_SECRET;
-  if (!secret) {
-    return { ok: false, response: jsonResponse(500, { code: "AUTOMATION_NOT_CONFIGURED" }) };
+  if (request.headers.has("content-encoding")) {
+    return {
+      ok: false,
+      response: jsonResponse(400, { code: "CONTENT_ENCODING_NOT_ALLOWED" }),
+    };
   }
-  const rawBody = new Uint8Array(await request.arrayBuffer());
-  const verification = await verifyRawBodySignature(
-    secret,
+  const prevalidated = prevalidateSigningHeaders(
     {
       timestamp: request.headers.get("x-lendloop-timestamp"),
       eventId: request.headers.get("x-lendloop-event-id"),
       signature: request.headers.get("x-lendloop-signature"),
     },
+    Math.floor(Date.now() / 1000),
+  );
+  if (!prevalidated.ok) {
+    return { ok: false, response: jsonResponse(401, { code: prevalidated.code }) };
+  }
+  const secret = process.env.AUTOMATION_SHARED_SECRET;
+  if (!secret) {
+    return { ok: false, response: jsonResponse(500, { code: "AUTOMATION_NOT_CONFIGURED" }) };
+  }
+  const body = await readBoundedRawBody(request);
+  if (!body.ok) {
+    const status = body.code === "BODY_TOO_LARGE" ? 413 : 400;
+    return { ok: false, response: jsonResponse(status, { code: body.code }) };
+  }
+  const rawBody = body.bytes;
+  const verification = await verifyPrevalidatedRawBodySignature(
+    secret,
+    prevalidated,
     "POST",
     path,
     rawBody,
-    Math.floor(Date.now() / 1000),
   );
   if (!verification.ok) {
     return { ok: false, response: jsonResponse(401, { code: verification.code }) };

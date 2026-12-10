@@ -1,6 +1,6 @@
 # LendLoop n8n workflows
 
-These exports implement the PM-reapproved contract in [`orchestration/handoffs/developer-phase4-automation-contract.md`](../orchestration/handoffs/developer-phase4-automation-contract.md), SHA-256 `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6`:
+These exports implement the [Phase 5 contract](../orchestration/handoffs/developer-phase4-automation-contract.md), exact SHA-256 `197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32`, which PM reapproved at commit `75089d2`; see the [Phase 5 contract reapproval pass](../orchestration/handoffs/pm-phase5-contract-reapproval-pass.md):
 
 - `workflows/borrow-request-notification.json` verifies the signed Convex webhook and requests a server-derived mock notification.
 - `workflows/daily-overdue-reminder.json` runs at 00:00 UTC, gets overdue loans, and requests one server-derived reminder per loan and UTC date.
@@ -19,7 +19,7 @@ The exported node versions were checked against that image: Webhook `2.3`, Code 
 
 ### Raw-body behavior in 3.5.6
 
-Webhook `2.3` with **Raw Body** enabled exposes `req.rawBody` as binary data. The verification Code node obtains the exact buffer with `getBinaryDataBuffer(0, "data")`, hashes those bytes, decodes the supplied lowercase hex digest, and uses Node's `timingSafeEqual` on the two 32-byte values. It rejects any `Content-Encoding` header because n8n decompresses encoded requests before exposing `req.rawBody`; the revised Convex boundary now enforces the same no-encoding rule before reading its body.
+Webhook `2.3` with **Raw Body** enabled exposes `req.rawBody` as binary data. The verification Code node validates metadata and `Content-Encoding`, strict signing headers, inclusive ±300-second freshness, and `AUTOMATION_SHARED_SECRET` configuration before calling `getBinaryDataBuffer(0, "data")`. Missing configuration therefore rejects with `AUTOMATION_NOT_CONFIGURED` without a body read. It then accepts only 1 through 65,536 raw bytes inclusive, hashes those exact bytes, decodes the supplied lowercase hex digest, and uses Node's `timingSafeEqual` on the two 32-byte values. It rejects any `Content-Encoding` header because n8n decompresses encoded requests before exposing `req.rawBody`; the candidate Convex boundary enforces the same no-encoding and verification order.
 
 n8n's HTTP boundary parses `application/json` before starting the workflow. Therefore malformed JSON is rejected by n8n itself with HTTP 422 and no execution or side effect. For parseable JSON, the workflow verifies raw-byte HMAC and freshness before its own `JSON.parse` and before any Convex call. The deterministic focused test executes the actual exported Code-node source at controlled receiver deltas of exactly ±300 and ±301 seconds. The Docker harness separately uses sender offsets of ±3600 seconds only as safely beyond-window network rejection evidence; it makes no receiver-observed boundary claim.
 
@@ -124,7 +124,7 @@ node n8n/tests/freshness-boundary.mjs
 bash n8n/tests/version-check.sh
 ```
 
-`freshness-boundary.mjs` loads `n8n/workflows/borrow-request-notification.json`, extracts `Verify Raw Event and Sign Write-back`, executes that exported source with a fixed verifier clock and valid exact raw bytes/HMAC, and proves receiver-observed ±300 acceptance plus ±301 rejection. Both rejected cases record zero downstream effects.
+`freshness-boundary.mjs` loads `n8n/workflows/borrow-request-notification.json`, extracts `Verify Raw Event and Sign Write-back`, executes that exported source with a fixed verifier clock and valid exact raw bytes/HMAC, and proves receiver-observed ±300 acceptance plus ±301 rejection. Both stale cases record zero downstream effects. It also executes the exported source with valid fresh header grammar, missing configuration, and an independent fail-if-called raw-body accessor; the expected `AUTOMATION_NOT_CONFIGURED` rejection records zero body reads.
 
 Full credential-free Docker integration:
 
