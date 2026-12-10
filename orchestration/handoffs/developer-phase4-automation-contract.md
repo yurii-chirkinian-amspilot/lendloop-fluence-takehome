@@ -29,7 +29,7 @@ All signed requests use:
 - no query string and no unlisted trailing slash;
 - exact `Content-Type: application/json`;
 - no `Content-Encoding` header; receivers reject the header's presence with `CONTENT_ENCODING_NOT_ALLOWED` before reading or hashing the body, including values such as `identity`, `gzip`, and `br`;
-- UTF-8 request body length from 1 through 65,536 raw bytes inclusive; receivers stream with that maximum, reject empty or oversized input before hashing/parsing/effects, and do not rely on `Content-Length`;
+- UTF-8 request body length from 1 through 65,536 raw bytes inclusive; Convex streams `Request.body` with that maximum, while n8n obtains its runtime raw-body buffer only after metadata/header/freshness checks and applies the same maximum; neither trusts `Content-Length`, and both reject empty or oversized input before hashing/parsing/effects;
 - exact raw UTF-8 request body bytes for accepted-size input;
 - SHA-256 body hash and HMAC-SHA256 signature;
 - lowercase hexadecimal digests.
@@ -261,7 +261,7 @@ Verification order is fixed:
 2. strict signing-header grammar;
 3. inclusive timestamp freshness;
 4. configured shared secret;
-5. streaming raw-body read with a 65,536-byte maximum, rejecting zero bytes or overflow without relying on `Content-Length`;
+5. raw-body consumption under the shared 65,536-byte boundary without relying on `Content-Length`: Convex streams `Request.body`; n8n then obtains and bounds its runtime raw-body buffer;
 6. exact raw-body hash, HMAC, lowercase hex decode, and constant-time 32-byte digest comparison;
 7. JSON parse and exact envelope fields;
 8. version/header timestamp/header event-ID equality and exact route type;
@@ -270,13 +270,15 @@ Verification order is fixed:
 11. duplicate-first transactional mutation;
 12. authoritative source/loan checks and atomic notification plus successful activity insertion.
 
-Steps 1–4 consume no body bytes. Metadata, signing-header, freshness, configuration, body, signature, envelope, payload, or derived-ID failures happen before effects. Error responses are non-2xx JSON containing only a narrow `code`. Implemented codes include:
+Steps 1–4 perform no application body read. Metadata, signing-header, freshness, configuration, body, signature, envelope, payload, or derived-ID failures happen before effects. Convex error responses are non-2xx JSON containing only a narrow `code`. Implemented Convex codes include:
 
 - `INVALID_REQUEST`, `CONTENT_ENCODING_NOT_ALLOWED`, `INVALID_HEADERS`, `STALE_TIMESTAMP`, `EMPTY_BODY`, `BODY_TOO_LARGE`, `INVALID_BODY`, `INVALID_SIGNATURE`;
 - `INVALID_ENVELOPE`, `INVALID_PAYLOAD`, `EVENT_ID_MISMATCH`;
 - `EVENT_ID_CONFLICT`, `SOURCE_EVENT_NOT_FOUND`, `SOURCE_EVENT_INVALID`;
 - `LOAN_NOT_FOUND`, `TOOL_NOT_FOUND`, `INVALID_REMINDER_DATE`, `LOAN_NOT_OVERDUE`;
 - `AUTOMATION_NOT_CONFIGURED` when the Convex backend secret is absent.
+
+For the matching inbound n8n verifier, zero bytes, more than 65,536 bytes, or failure to obtain the raw-body buffer map to `LENDLOOP_REJECTED:INVALID_REQUEST`; n8n workflow errors are not Convex HTTP responses.
 
 The workflow should treat duplicate 200 responses as success and every non-2xx response as a visible failed attempt eligible for its bounded retry/error path. It must not use `continue on fail` to turn a required failed write-back into workflow success.
 

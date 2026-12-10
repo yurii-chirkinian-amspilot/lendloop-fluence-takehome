@@ -154,7 +154,7 @@ The public response must not serialize a full tool document and remove fields af
 - Timestamp: whole Unix seconds in base 10 with no sign, decimal point, whitespace, or leading zero except the value `0`.
 - Freshness window: accept when `abs(receiverNowUnixSeconds - timestamp) <= 300`. Reject timestamps more than 300 seconds old and more than 300 seconds in the future.
 - All signed routes use `POST`, `Content-Type: application/json`, no query string, no `Content-Encoding` header, and the exact path listed in the route contract.
-- Signed bodies are 1 through 65,536 raw bytes inclusive. Receivers stream with a 65,536-byte maximum and do not rely on `Content-Length`; empty and oversized bodies reject before hashing, parsing, or effects.
+- Signed bodies are 1 through 65,536 raw bytes inclusive. Convex streams `Request.body` with that maximum; n8n obtains its runtime raw-body buffer only after metadata/header/freshness checks and applies the same maximum. Neither trusts `Content-Length`. Empty and oversized bodies reject before hashing, parsing, or effects.
 
 The same take-home secret is used in both directions. Production must use per-service secrets, rotation, and a replay store.
 
@@ -248,7 +248,7 @@ A unit test can set receiver time to `1735689600` to pass freshness. The receive
 2. Require the three signing headers and their exact value grammar.
 3. Parse the header timestamp and reject it outside the inclusive 300-second window in either direction.
 4. Require the configured shared secret.
-5. Stream the raw request body with a 65,536-byte maximum. Reject zero bytes as `EMPTY_BODY`, more than 65,536 bytes as `BODY_TOO_LARGE`, and a stream read failure as `INVALID_BODY`. Do not rely on `Content-Length`.
+5. Consume the raw body under the shared 65,536-byte boundary without relying on `Content-Length`. Convex streams `Request.body` and returns `EMPTY_BODY`, `BODY_TOO_LARGE`, or `INVALID_BODY`; n8n then obtains its raw-body buffer and maps all three body-boundary failures to `LENDLOOP_REJECTED:INVALID_REQUEST`.
 6. Compute the body hash from the exact collected bytes and the HMAC for the request's fixed method and path.
 7. Decode and compare the already grammar-validated 32-byte signature digest in constant time.
 8. Parse JSON. Require exactly the envelope fields and the route-specific payload schema.

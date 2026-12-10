@@ -48,7 +48,7 @@ Updated artifacts:
 New contract SHA-256 requiring PM reapproval:
 
 ```text
-2a89def3acd4cc6904213447e0faec5fb08ff893fc62904737a4097a6cc38fe3
+197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32
 ```
 
 No workflow JSON, n8n runtime logic, or n8n evidence changed. The existing n8n verifier already enforced the same 65,536-byte maximum.
@@ -101,4 +101,4 @@ Clean-archive evidence:
 
 No account-backed interactive Convex prompt, real Clerk session, browser execution, hosted Convex-to-real-n8n delivery, or production deployment is claimed.
 
-PM must approve contract hash `2a89def3acd4cc6904213447e0faec5fb08ff893fc62904737a4097a6cc38fe3` before Reviewer re-review treats the revised boundary as approved. Reviewer should then rerun the focused stream/body tests and exact clean-archive setup path.
+PM must approve contract hash `197c842c9df2066cb40adb73ed5d7195f97d801dc4a0159fc548ce082234fb32` before Reviewer re-review treats the revised boundary as approved. Reviewer should then rerun the focused stream/body tests and exact clean-archive setup path.
