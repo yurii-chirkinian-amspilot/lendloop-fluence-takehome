@@ -190,3 +190,119 @@ Request wiring was independently inspected: the page imports and invokes the vis
 | Live desktop/mobile usability and screenshots | **BLOCKED** | No valid provider-backed browser runtime; no screenshot or browser PASS claimed |
 
 No new executable defect was found in the focused retest. The full manual browser plan above remains required when valid development Clerk/Convex credentials and a browser runtime are supplied.
+
+## Phase 4 independent automation QA
+
+- Date: 2026-12-10 UTC
+- Exact tested head: `bdee29df00de1b63b4878aa52a465d34dab652f8`
+- PM-reapproved contract SHA-256: `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6`
+- Phase 4 verdict: **ISSUES**
+- Live Clerk/browser status: **BLOCKED** by the unchanged external prerequisites
+- Live hosted Convex-to-n8n status: **NOT RUN**; Docker execution used the documented test-only mock Convex boundary
+
+QA independently read the revised contract, acceptance checklist, master requirements, Convex automation boundary, both exported workflows, and the harness source. Reviewer and Builder summaries were not used as substitutes for execution.
+
+### Phase 4 command evidence
+
+| Check | Result |
+|---|---|
+| Exact identity and contract | PASS; HEAD equals `bdee29d`; contract file hash exactly matches PM reapproval |
+| `npm ci` | PASS, exit 0; 513 packages added, 514 audited, 0 vulnerabilities |
+| `npm run lint` | PASS, exit 0 |
+| `npm run typecheck` | PASS, exit 0 |
+| `npm test` | PASS, exit 0; 3 files, 33/33 tests |
+| `npm run build` | PASS, exit 0; nine App Router routes and proxy compiled |
+| `npm audit --audit-level=high` | PASS, exit 0; 0 vulnerabilities |
+| Workflow JSON parse | PASS; borrow export has 4 nodes and daily export has 9 nodes |
+| `node n8n/tests/static-check.mjs` | PASS, exit 0 |
+| Independent OpenSSL fixed vector | PASS; exact 117 bytes, approved SHA-256, and approved HMAC header |
+| `bash n8n/tests/version-check.sh` | PASS; n8n `3.5.6`, pinned digest `sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03`, and raw-body/source seams |
+| `node n8n/tests/freshness-boundary.mjs` | PASS; actual exported verifier accepted receiver-observed past/future 300 seconds and rejected past/future 301 seconds with zero rejected effects |
+| Focused Convex tests | PASS; 4 focused tests covering rejection, Content-Encoding, borrow idempotency, and reminder duplicate-first behavior |
+| Flake repetition | PASS; broad Convex rejection 25/25, Content-Encoding/idempotency group 25/25, exported-node freshness 25/25 |
+| Actual exported status paths | PASS; pending, approved, declined, and returned each produced the exact derived borrow write-back |
+| Actual exported multi-loan path | PASS; two loans produced two minimal reminder write-backs with recipient/display fields discarded |
+| `docker compose config --quiet` | PASS with placeholders |
+| `bash n8n/tests/run-docker-integration.sh` | PASS, exit 0; new isolated volume, two imports, two publishes, positive/duplicate/retry/terminal/rejection paths, and resource cleanup |
+| Tracked/history secret patterns | PASS; zero high-confidence matches |
+| Workflow credential/export scan | PASS; no credential object, concrete Convex URL, concrete signature, or serialized secret in either export |
+| Runtime secret scan across all generated evidence | **FAIL**; see QA-4-01 |
+| Final QA cleanup | PASS after QA intervention; zero test containers, volumes, networks, listeners, env files, SQLite files, or temporary harness evidence remained |
+
+### Executed integration behavior
+
+The fresh-volume Docker run imported and published both exact workflow exports under n8n `3.5.6`. The run used random ephemeral values and a test-only mock Convex HTTP server.
+
+- Borrow positive and identical duplicate webhook calls returned HTTP 200 and left one stable effect: `borrow-notification:borrow-event:loan-fixture-1:pending`.
+- A retry-success borrow write-back made exactly three same-ID attempts and one effect.
+- A terminal borrow write-back made exactly three same-ID attempts, returned HTTP 500, and made no effect.
+- Bad signature, unsigned, safely stale (`-3600` sender seconds), safely future (`+3600` sender seconds), malformed JSON, wrong type, extra payload field, wrong path, query string, and non-exact content type all returned non-2xx and made no write-back effect.
+- The daily success execution retried the scan once and the reminder twice before success. The duplicate execution added no effect. The terminal reminder execution exited 1 after exactly three same-ID attempts.
+- The daily stable effect was `overdue-reminder:loan-overdue-1:2026-12-10`.
+- SQLite execution status contained two daily successes and one daily error. The n8n service log contained the terminal failure and webhook failure markers.
+- All 19 mock-boundary requests reported valid signatures. QA independently matched every captured raw byte file to its recorded byte length and SHA-256; retry groups retained stable IDs and exact request bodies within each retry sequence.
+- Convex tests independently proved server-derived recipients/content, minimal overdue projection, validly signed alternate-ID rejection, concurrent/repeated deduplication, invalid-first no reservation, and duplicate-first success after later state changes.
+
+The controlled exported-node test, not the Docker network timing, is the exact ±300/301 evidence. Docker timestamps are truthfully labeled sender offsets and prove only safely beyond-window rejection.
+
+### Evidence identities
+
+The disposable QA-run detail was inspected and then removed because it contained the issue below. Its pre-cleanup identities were:
+
+| Artifact | SHA-256 |
+|---|---|
+| QA integration summary | `c52da85fe554a2a912141ac914b651059ff3a3e04dab0928746eb1577a26f564` |
+| QA borrow summary | `645eb4f717fa64b9e6e5c94a2acc44634643ac633d783ad36de546d5a7edffe7` |
+| QA mock state | `e74351dfe8ecda1f0d7bc0cfcbb1c11e3e7cd42557b676dcae068c8780fad29b` |
+| QA deterministic freshness summary | `aa9e7216b1aa6d952b27c4123489dd5b60a0501ea703da1d203ff33d6b4cc78c` |
+| QA execution-status CSV | `978ff1abc39e7ea22ab902599546d96de816f5f07963580cc25377e99c920c87` |
+| QA n8n log | `5b110af4789f09ce4d2d11aa8d9cccf798f8c8c9a2528a73e3f05f1a8ab13720` |
+| Borrow workflow export | `fa99e4ec1788d280a12bd35ec9d6ec36357a8d64cf33adcafaa8e9c71928af8f` |
+| Daily workflow export | `0f424504ed3af1c0fcc77472cf8a1a37d90ec05bde889e9cf0b8dd73a9e198b0` |
+
+### Finding QA-4-01 — Medium — Docker harness persists its runtime secret and signatures in evidence files
+
+**Requirements:** master brief secret boundary; `SEC-09`; the requested no-secret-in-exports/logs/evidence gate; truthful cleanup.
+
+**Location:** `n8n/tests/run-docker-integration.sh` captures `n8n execute --rawOutput` directly into `.tmp/n8n-integration/daily-success.json`, `daily-duplicate.json`, and `daily-terminal.json`. The harness cleanup removes Docker resources and the mock listener but does not remove or redact those files or `.tmp/n8n-integration.env`.
+
+**Reproduction:**
+
+1. Run `bash n8n/tests/run-docker-integration.sh`.
+2. Read the generated `AUTOMATION_SHARED_SECRET` from `.tmp/n8n-integration.env` without printing it.
+3. Search the three generated daily JSON files for that exact value and for `v1=<64 lowercase hex>`.
+4. Inspect the files' `_automationSecret` fields or count matches without displaying values.
+
+**Expected:** Runtime secrets remain only in the ignored env boundary. Generated logs and evidence contain neither the secret nor signatures, and cleanup removes secret-bearing temporary runtime files.
+
+**Actual:** Each daily JSON persisted the generated runtime secret twice. `daily-success.json` and `daily-duplicate.json` each persisted two signatures; `daily-terminal.json` persisted five. All three contain `_automationSecret` keys. The command still exited 0 and printed `cleanup=PASS` because its scan is limited to n8n service logs and SQLite execution data.
+
+The workflow exports, committed sanitized evidence, n8n service log, and SQLite execution data were clean. The exposed value was random, test-only, ignored by Git, and unusable after the mock listener stopped; no tracked or history secret was found. QA manually deleted the detail directory and env file after recording counts and hashes. This limits impact but does not satisfy the evidence boundary.
+
+**Smallest acceptable fix:** Do not write raw CLI execution output containing `_automationSecret` or signatures, or immediately transform it into a narrow redacted status artifact. Extend the harness secret/signature scan to all generated evidence files, remove the generated env and sensitive details in the cleanup trap, and make the cleanup assertion fail if any secret-bearing artifact remains. Re-run the exact fresh-volume gate and independently recheck the entire generated tree.
+
+### Phase 4 requirements coverage
+
+| Area | Status | Evidence / limitation |
+|---|---|---|
+| N8N-B-01 / N8N-D-01 parse and fresh import | PASS | Both exact JSON files parsed; fresh volume imported and published both |
+| N8N-B-02 creation and status-change path | PASS | Convex source-event tests plus actual exported pending/approved/declined/returned node execution |
+| N8N-B-03 Convex signed webhook call | PASS in executable contract tests / NOT RUN live | Convex exact outbound test and imported webhook path align; no hosted Convex-to-real-n8n call |
+| N8N-B-04 relevant-user mock notification | PASS | Workflow write-back plus Convex server-derived lender/borrower tests |
+| N8N-B-05 minimal notification fields | PASS | Exact source/output key assertions and raw captures |
+| N8N-D-02 UTC daily schedule | PASS | Imported Schedule Trigger is `0 0 * * *`, timezone UTC |
+| N8N-D-03 overdue endpoint and projection | PASS | Signed Convex test excludes future/returned loans; exact four-field response contract |
+| N8N-D-04 each borrower reminder path | PASS | Actual exported two-loan mapping plus Docker effect path; Convex derives recipient |
+| N8N-D-05 reminder write-back | PASS | Positive, duplicate, retry, and terminal Docker executions |
+| SEC-01 through SEC-08 signing/freshness | PASS | Fixed vector, exact raw bytes, actual exported-node boundaries, negative/no-effect cases |
+| SEC-09 runtime secret boundary | **ISSUES** | QA-4-01; exports/committed artifacts clean, disposable detailed evidence not clean |
+| SEC-10 no secret in workflow exports | PASS | Independent export scan |
+| REL-01 / REL-02 idempotency | PASS | Repeated/concurrent Convex tests and Docker duplicate effects |
+| REL-03 bounded retries | PASS | Exactly three attempts on retry-success/terminal paths as configured |
+| REL-04 visible failures | PASS | HTTP/CLI failures, SQLite error row, and service-log markers |
+| Docker resource cleanup | PASS | Zero isolated containers, volumes, networks, and listeners |
+| Sensitive temporary-file cleanup | **ISSUES** | Harness left secret-bearing JSON/env files; QA removed them manually |
+| Live Clerk/browser acceptance | **BLOCKED** | Required provider variables and browser prerequisites remain unavailable; no browser PASS claimed |
+| Live hosted Convex/n8n integration | NOT RUN | Evidence truthfully targets a mock Convex boundary; no production/live claim made |
+
+No other material workflow/contract mismatch or repeated-test flake was found. Phase 4 cannot receive QA PASS until QA-4-01 is fixed and the fresh-volume harness is rerun with a clean all-evidence secret/signature scan.
