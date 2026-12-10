@@ -53,8 +53,8 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | AUTH-07 | Admin additions do not silently grant edit-any or loan-transition-any | Permission rules in `docs/PRD.md` and Convex checks | Admin-as-unrelated-user denial tests | PASS |
 | AUTH-08 | Authorization is enforced in sensitive Convex queries | Convex query modules | Independent authorization inventory and denial tests | PASS |
 | AUTH-09 | Authorization is enforced in Convex mutations | Convex mutation modules | Independent authorization inventory and denial tests | PASS |
-| AUTH-10 | Authorization is enforced in Convex actions | Internal/public action boundaries | Export inventory, source review, and direct-call denial tests where callable | PLANNED |
-| AUTH-11 | Authorization is enforced in Convex HTTP endpoints | Signed automation routes | Unsigned, bad-signature, stale, future, schema, and state rejection tests | PLANNED |
+| AUTH-10 | Authorization is enforced in Convex actions | Internal/public action boundaries | Export inventory, source review, and direct-call denial tests where callable | PASS |
+| AUTH-11 | Authorization is enforced in Convex HTTP endpoints | Signed automation routes | Unsigned, bad-signature, stale, future, schema, and state rejection tests | PASS |
 | AUTH-12 | React visibility is not treated as authorization | UI plus Convex enforcement | Direct function/HTTP adversarial tests that bypass UI | PASS |
 | AUTH-13 | Authenticated profile initialization has one idempotent owner | No-argument `profiles.ensureCurrent`, indexed subject lookup, and authenticated dashboard-shell gate | Unauthenticated rejection; default `user` and false trusted flag; repeat returns same unchanged profile; concurrent first calls store one profile; caller cannot choose subject, role, or trusted status | BLOCKED: LIVE CLERK/BROWSER |
 | STATE-01 | Tool state and availability are server-owned | Tool lifecycle and availability functions | Soft-delete, conflict, current status, and no-client-boolean tests | PASS |
@@ -89,15 +89,15 @@ A reviewer may change an item to `PASS` only with a committed artifact and repro
 | SEC-01 | Convex-to-n8n payloads use HMAC SHA-256 with a shared secret | Signed-envelope code and n8n verification step | Known valid vector and tampered-body/header rejection | PLANNED |
 | SEC-02 | n8n verifies Convex signatures before processing | Borrow workflow verification before side effects | Valid and invalid manual workflow executions; no side effect on failure | PLANNED |
 | SEC-03 | n8n-to-Convex write-backs use HMAC SHA-256 | Workflow signing and Convex HTTP verification | Valid borrow/reminder write-back vectors | PLANNED |
-| SEC-04 | Convex verifies n8n signatures | Signed HTTP route helper | Unsigned, malformed, and wrong-secret tests | PLANNED |
+| SEC-04 | Convex verifies n8n signatures | Signed HTTP route helper | Unsigned, malformed, and wrong-secret tests | PASS |
 | SEC-05 | Timestamp is inside the signed envelope | Envelope contract and both implementations | Body/header equality tests and tamper rejection | PLANNED |
 | SEC-06 | Exact canonical string and clock window are documented | `docs/architecture.md`, signed-envelope protocol | Cross-implementation test vectors and README agreement review | PLANNED |
 | SEC-07 | Messages stale by more than 300 seconds reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds old | PLANNED |
 | SEC-08 | Messages more than 300 seconds in the future reject | Both verifiers | Boundary test at 300 seconds and rejection at 301 seconds future | PLANNED |
 | SEC-09 | Real secrets stay only in ignored `.env` files or n8n credentials | `.gitignore`, `.env.example`, Convex/n8n setup docs | Tracked-file and Git-history secret scans | PLANNED |
 | SEC-10 | Workflow JSON contains no serialized secret | Both workflow exports | Secret-pattern scan and manual credential-field inspection | PLANNED |
-| REL-01 | Reminder write-backs are idempotent under retry | Server-derived per-loan/day event ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection; concurrent first calls create one notification/event; success then return then retry yields HTTP 200 duplicate; first invalid state reserves no ID | PLANNED |
-| REL-02 | Borrow notification write-backs are safe under retry | Server-derived source/write-back ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection plus repeated and concurrent calls proving one notification/event and safe duplicate response | PLANNED |
+| REL-01 | Reminder write-backs are idempotent under retry | Server-derived per-loan/day event ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection; concurrent first calls create one notification/event; success then return then retry yields HTTP 200 duplicate; first invalid state reserves no ID | PASS |
+| REL-02 | Borrow notification write-backs are safe under retry | Server-derived source/write-back ID, indexed processing event, duplicate-first atomic Convex mutation | Validly signed alternate-ID rejection plus repeated and concurrent calls proving one notification/event and safe duplicate response | PASS |
 | REL-03 | Retries, an error workflow, or both are configured | n8n workflow settings/routes and `n8n/README.md` | Imported workflow inspection and forced failure execution | PLANNED |
 | REL-04 | Failures are visible in n8n and documented, not swallowed | n8n execution behavior and docs | Failed execution screenshot/trace or exact blocker; docs review | PLANNED |
 | OPT-01 | Recent automation activity on a loan | Optional UI only if core is complete | UI evidence if implemented | OPTIONAL, NONBLOCKING |
