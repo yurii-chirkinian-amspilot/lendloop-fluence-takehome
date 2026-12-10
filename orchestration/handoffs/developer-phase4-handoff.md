@@ -3,7 +3,17 @@
 Date: 2026-12-10
 Branch: `agent/developer`
 Core implementation commit: `8da56c4` (`feat: implement signed automation backend`)
-Status: ready for PM contract review; n8n Builder must not treat this as workflow execution evidence
+Status: focused Content-Encoding revision awaiting new PM contract hash approval; n8n Builder must not treat this as workflow execution evidence
+
+Focused Reviewer finding 2 fix commit: `6f7ee16` (`fix: reject encoded automation requests`)
+
+Revised contract SHA-256 requiring PM approval:
+
+```text
+23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6
+```
+
+The Convex boundary now rejects any `Content-Encoding` header before body read/hash/parse or effects with `{"code":"CONTENT_ENCODING_NOT_ALLOWED"}`. Focused tests cover `identity`, `gzip`, and `br`, representative header casing, all three routes, unchanged database effects, and successful no-header requests. Reviewer finding 1's n8n timing harness was intentionally not changed in this branch.
 
 ## Delivered
 
@@ -18,7 +28,7 @@ Status: ready for PM contract review; n8n Builder must not treat this as workflo
   - `POST /automation/overdue-loans`;
   - `POST /automation/borrow-notifications`;
   - `POST /automation/overdue-reminders`.
-- `convex/automation.ts` enforces exact method/path/no-query/content type, signature, exact envelope/type/payload, derived ID, duplicate-first mutation order, authoritative source/state, and narrow errors.
+- `convex/automation.ts` enforces exact method/path/no-query/content type, absence of Content-Encoding, signature, exact envelope/type/payload, derived ID, duplicate-first mutation order, authoritative source/state, and narrow errors.
 - Borrow and reminder write-backs atomically create one recipient-scoped notification and one successful inbound activity. Concurrent/repeated calls are safe.
 - Loan creation, approval, decline, and return atomically store one stable outbound source event before scheduling delivery.
 - Outbound delivery signs the exact minimal envelope, records success or a narrow failure, and performs at most three same-ID attempts. Network failure cannot roll back the loan.
@@ -32,7 +42,7 @@ The exact n8n-facing implementation contract is:
 
 ## Behavior evidence
 
-`tests/automation.test.ts` has 12 tests covering:
+`tests/automation.test.ts` has 13 tests covering:
 
 1. the approved 117-byte fixed SHA/HMAC vector;
 2. strict header grammar, valid signature, 300-second acceptance, 301-second stale/future rejection, bad/malformed signatures, exact path binding, and raw-byte reserialization failure;
@@ -45,9 +55,10 @@ The exact n8n-facing implementation contract is:
 9. reminder invalid-first no reservation, concurrent first success, one notification/activity, return-after-success, and duplicate-first retry;
 10. stable source events and recipients for creation, approval, decline, and return;
 11. exact minimal signed outbound envelope and successful delivery state;
-12. simulated network failure preserving the domain loan while three bounded same-ID attempts leave visible retry/failure state.
+12. simulated network failure preserving the domain loan while three bounded same-ID attempts leave visible retry/failure state;
+13. Content-Encoding rejection across all three routes for `identity`, `gzip`, and `br`, with representative header casing, zero effects, and retained no-header success.
 
-The complete suite passed 32/32 tests across three files, retaining all Phase 2/3 authorization and UI-policy behavior.
+The complete suite passed 33/33 tests across three files, retaining all Phase 2/3 authorization and UI-policy behavior.
 
 ## Verification results
 
@@ -56,7 +67,7 @@ The complete suite passed 32/32 tests across three files, retaining all Phase 2/
 | `npm ci` | exit 0; 513 installed, 514 audited, 0 vulnerabilities |
 | `npm run lint` | exit 0 |
 | `npm run typecheck` | exit 0 |
-| `npm test` | exit 0; 3 files, 32/32 tests |
+| `npm test` | exit 0; 3 files, 33/33 tests |
 | `npm run build` | exit 0; nine App Router routes and proxy compiled |
 | `npm audit --audit-level=high` | exit 0; 0 vulnerabilities |
 | `git diff --check` | exit 0 |
@@ -99,6 +110,6 @@ Disposable backend state and generated local files were removed.
 
 ## Requested next gate
 
-1. PM approves or returns the exact contract in `developer-phase4-automation-contract.md`.
-2. Only after approval, the n8n Builder implements `n8n/**` against that contract.
+1. PM approves or returns revised contract SHA-256 `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6` in `developer-phase4-automation-contract.md`.
+2. Only after that new hash approval may Builder/reviewer work rely on this revised contract.
 3. Reviewer later compares workflow raw-body signing, payloads, event-ID derivation, retries, and failure behavior byte-for-byte against the Convex implementation.
