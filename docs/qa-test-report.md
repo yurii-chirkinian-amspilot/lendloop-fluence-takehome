@@ -306,3 +306,99 @@ The workflow exports, committed sanitized evidence, n8n service log, and SQLite 
 | Live hosted Convex/n8n integration | NOT RUN | Evidence truthfully targets a mock Convex boundary; no production/live claim made |
 
 No other material workflow/contract mismatch or repeated-test flake was found. Phase 4 cannot receive QA PASS until QA-4-01 is fixed and the fresh-volume harness is rerun with a clean all-evidence secret/signature scan.
+
+## Focused retest — QA-4-01
+
+- Date: 2026-12-10 UTC
+- Exact tested head: `25956769b76d03b8221c104ef2566538ee0ee3b0`
+- Requested commits: `cbfb647968c898f892d45f8f25d031a48535f952`, `3c0419b418d1b86a1bc452bce290c150d1e239f4`, and `25956769b76d03b8221c104ef2566538ee0ee3b0`
+- Focused verdict: **PASS**
+- Phase 4 automation QA gate: **PASS**
+- Live Clerk/browser status: **BLOCKED** by the unchanged provider and browser prerequisites
+- Hosted Convex-to-n8n status: **NOT RUN**; all Docker execution below used `n8n/tests/mock-convex.mjs`
+
+This section is append-only retest evidence. The original Phase 4 **ISSUES** section above remains the historical result for `bdee29d`; its complete pre-retest content matched commit `ba55cfc` at SHA-256 `d2a12420a27705e1c4c7ffc04ce19c272b56430c9b801ced02cbc84652e4c23e` before this section was appended.
+
+### Finding disposition
+
+**QA-4-01: CLOSED.** Both workflow exports now keep the runtime secret local to each signing Code node. The borrow export has three nodes and the daily export has seven; neither contains a Set node, `_automationSecret`, an input-sourced secret, a credential object, or a concrete Convex URL. All three signing nodes read `$env.AUTOMATION_SHARED_SECRET` locally and return only `body` plus the three required downstream headers. The HTTP nodes consume exactly those fields and retain bounded three-attempt, stop-on-error behavior.
+
+The Docker harness now captures raw CLI output only under a randomized transient directory, reduces it to exit/status, deletes it before assertions, and retains only three narrow status JSON files. It scans generated files for both active random secrets and `v1=<64 lowercase hex>` signatures, then removes the env file and transient directory in its EXIT trap.
+
+### Command evidence
+
+| Check | Result |
+|---|---|
+| Exact identity and preservation | PASS; all three requested commits are direct ancestors of HEAD; branch `agent/qa`; worktree initially clean; contract SHA-256 remains `23ecae62db9fc5c57ae656cfed7aa02816a13107c06c45d8a063014710c55ca6` |
+| Independent export inspection | PASS; workflow SHA-256 values `677689b44bcd09ca14c78237f889f03418196422d3aef8416b407c7b495429bd` and `9611f3680ea17d199798683532eb55b159c83dc2bcd018ae1e7619664d565256`; 0 Set nodes, 0 `_automationSecret` fields, 0 credential keys, and 3/3 local environment signers |
+| `npm ci` | PASS, exit 0; 513 packages installed, 514 audited, 0 vulnerabilities |
+| `npm run lint` / `npm run typecheck` | PASS, exit 0 for both |
+| Focused automation suite | PASS; `npm test -- tests/automation.test.ts`, 13/13 tests |
+| Full suite | PASS; `npm test`, 3 files and 33/33 tests |
+| `npm run build` | PASS; all nine App Router routes and Clerk proxy compiled |
+| `npm audit --audit-level=high` | PASS; 0 vulnerabilities |
+| `node n8n/tests/static-check.mjs` | PASS; direct local environment signing, narrow body/header output, exact HTTP wiring, retries, and contract checks |
+| `bash n8n/tests/version-check.sh` | PASS; n8n `3.5.6`, pinned digest `sha256:9a233a6b05e1265c17b6969e4e8514529981cb2b9711c8b8e3d5be2b6b44eb03`, raw-body seam, and task-runner environment access |
+| `node n8n/tests/freshness-boundary.mjs` | PASS; actual exported source SHA-256 `c82a9e7bfb35d194e7c75045d2fb3d5d072f51c6b7d15dc236c1867b276eda80`; receiver-observed past/future 300 accepted and 301 rejected with zero rejected effects |
+| Independent OpenSSL fixed vector | PASS after correcting a QA-only output-field parser; 117 bytes, SHA-256 `e3a1ea2a6cf7d1884d316ce83f18831e25cd63687615d6d6700284edf1f8e9de`, signature `v1=8348de5133c127eccd7c7c9277bed82e6b7913f1c0866f615d22a7e712ad04fd` |
+| Exact fresh-volume Docker harness | PASS, exit 0; fresh isolated volume, two imports, two publishes, complete positive/duplicate/retry/terminal/negative paths, and automatic cleanup |
+| Controlled-failure cleanup | PASS; a QA PATH shim forced `sqlite3` to exit 42 after Docker execution; the harness preserved exit 42 and removed all transient secrets and isolated resources |
+| Final secret/resource residue | PASS; zero high-confidence tracked-secret matches and zero test env files, transient directories, containers, volumes, networks, or port-39001 listeners |
+
+### Fresh-volume behavior and visible failures
+
+The independently observed success run reproduced all required functional paths:
+
+- Daily success retried the scan once and the first reminder twice, then persisted one stable reminder effect. The duplicate run exited 0 without another effect. The terminal run exited 1 with status `error` after three reminder attempts.
+- SQLite contained two daily `success` executions and one daily `error` execution, with zero non-empty `execution_data` payload rows. The n8n service log retained both expected terminal-failure markers without retaining a signature or secret.
+- Borrow positive and duplicate calls returned 200. Retry-success returned 200 after three stable-ID attempts. Terminal failure returned 500 after three attempts and no effect.
+- Bad signature, unsigned, past/future beyond-window, malformed JSON, bad type, extra payload field, wrong path, query string, and non-exact content type returned the expected non-2xx statuses and produced zero unintended effects.
+- The mock boundary recorded 19 signed outbound requests: four scan, seven reminder, and eight borrow write-back attempts. It retained exactly two borrow effects and one reminder effect.
+- Exact ±300/301 behavior remains the controlled actual-exported-node result; Docker past/future cases remain honestly limited to sender offsets of -3600/+3600 seconds.
+
+### Generated-artifact and cleanup evidence
+
+QA observed the active random automation secret and encryption key only long enough to scan by exact value after successful cleanup; neither value was printed or retained. The successful run left 61 detailed ignored files. Together with seven committed evidence files, QA independently scanned 68 retained files: exact automation-secret matches 0, exact encryption-key matches 0, signature-pattern files 0, legacy/raw CLI files 0, env files 0, and transient directories 0. The harness's own pre-log scan counted 67 files because `generated-artifact-scan.log` is created by the final scan message itself. The largest detailed artifact was the 3,207,168-byte SQLite database; it contained no saved execution payload.
+
+The three retained daily status files were limited to exit code, `success`/`error`, and `rawCliOutputRetained: false`. Five committed raw captures were limited to 11–289 body bytes and matched every byte count and SHA-256 recorded in the sanitized summary.
+
+For the controlled-failure run, QA injected only an external `sqlite3` exit-42 shim, without changing repository code. After the trap, all 49 retained failure-detail files plus the seven committed evidence files were scanned: exact active secret 0, exact active encryption key 0, generated signature pattern 0, raw CLI files 0, env files 0, transient directories 0, isolated containers 0, volumes 0, networks 0, and listeners 0. QA then removed the ignored failure detail.
+
+Temporary success evidence identities before the controlled-failure cleanup were:
+
+| Artifact | SHA-256 |
+|---|---|
+| Detailed generated tree | `b1ae86b000341b58e5e805d5b332c322b7eca126854324b5cf2a624091dca36a` |
+| Integration summary | `6d7c0be687a127706b844eef8422fc1cd523bd6615f7e22d7f265b69d6128159` |
+| Borrow summary | `fc8e2a66e6b45dc0ba3cd1f90854f2bf492e366be1707f00d6e8b9cd2de636e8` |
+| Mock state | `7ee22d108fcec2d372569b2198f4aee52357bec8dc6ca7cb722b5604411bc6c0` |
+| Execution-status CSV | `978ff1abc39e7ea22ab902599546d96de816f5f07963580cc25377e99c920c87` |
+| n8n service log | `f1a9a536d1b7b45896199be99af3b2789f87b7341424ca2f4eb257f262ed8726` |
+
+Committed sanitized evidence was independently parsed and checked. `n8n/evidence/phase4-integration-summary.json` has SHA-256 `fcb74936d47a7507ec9c2bf7878ebf9d4cbbd9c65aaeb21a18bf916396061642`; `n8n/evidence/freshness-boundary-summary.json` has SHA-256 `c840a10a25f17dca5adb63187c48db4ad78e3d91fd48b4368af2695bc48a94af`. All five raw-capture hashes match that summary, and the full committed evidence-tree identity is `0a32bea9b985d7cd6cf3ba18fda0f84a0024774b4098158a3dab745482c187e6`.
+
+### Focused coverage update
+
+| Area | Retest status | Evidence |
+|---|---|---|
+| Workflow item-data secret boundary | PASS | No Set nodes or secret fields; 3/3 signers use local environment state and narrow output |
+| Raw CLI retention | PASS | No raw or legacy daily execution artifact; only narrow status JSON remains |
+| Runtime secret/signature scan | PASS | Exact active secret/key and signature-pattern scans across every retained success and controlled-failure artifact found zero files |
+| Visible terminal failures | PASS | Daily exit/status, SQLite error row, borrow HTTP 500, and service-log markers remain visible |
+| Success cleanup | PASS | Env/transient files and all isolated Docker/listener resources automatically reached zero |
+| Controlled-failure cleanup | PASS | Injected exit 42 preserved while every sensitive/runtime residue count reached zero |
+| Functional Phase 4 paths | PASS | Full positive, duplicate, retry, terminal, negative, idempotency, and exact freshness paths passed |
+| Live Clerk/browser acceptance | **BLOCKED** | Valid provider-backed environment and browser runtime remain unavailable; no live claim is made |
+| Hosted Convex-to-real-n8n | NOT RUN | Docker used the explicit test-only mock Convex boundary |
+
+### Observation QA-4-02 — Low — stale README body-field name
+
+**Location:** `n8n/README.md`, Raw-body behavior section.
+
+**Reproduction:** Compare the documented HTTP Request expression `{{ $json.rawBody }}` with both corrected workflow exports, which use `={{ $json.body }}`, and the passing static assertion for that exact expression.
+
+**Expected:** The n8n runbook names the field used by the importable exports.
+
+**Actual:** The runbook retains the pre-remediation `rawBody` field name. Runtime behavior and importability are unaffected because the exports are correct. This is non-gating for the Phase 4 automation acceptance scope, but the n8n owner should correct it before final handover.
+
+No material defect remains in the focused acceptance scope. QA-4-01 is closed and the executable Phase 4 automation gate passes. This does not change the separately blocked live Clerk/browser rows or convert the mock Docker boundary into hosted Convex evidence.
