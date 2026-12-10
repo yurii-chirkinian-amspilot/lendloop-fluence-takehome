@@ -24,7 +24,9 @@ cd lendloop-fluence-takehome
 npm ci
 ```
 
-Public final-candidate publication and anonymous clone/SHA verification are still a Lead-owned handover step. Check [`docs/final-report.md`](docs/final-report.md#publication-and-clone-verification-pending) before treating the default branch as final.
+Lead publication evidence is complete for exact tested publication SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`: public `origin/main` and a separate anonymous HTTPS clone matched that SHA, and the GitHub page returned HTTP 200. The clone passed the documented install, application, n8n, Compose, full workflow integration, and anonymous Convex preparation checks recorded in [`docs/final-report.md`](docs/final-report.md#publication-and-anonymous-clone-evidence).
+
+The documentation-only publication closeout commit containing this sentence is newer than `9bbc021` and is **not** claimed to have received that clone test. After pushing it, the Lead must verify that public `main` and a new anonymous HTTPS clone both resolve to the resulting closeout SHA.
 
 ## Local backend setup
 

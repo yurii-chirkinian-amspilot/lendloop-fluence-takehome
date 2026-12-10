@@ -2,9 +2,9 @@
 
 ## Status and evidence rule
 
-This report describes the multi-agent work through final QA commit `db25e208b5aa61005a1895d868d6bdad8725d93b`. It uses committed artifacts and the append-only [decision log](../.audit/lendloop-decisions.tsv), not runtime transcripts, as evidence.
+This report describes the multi-agent work through final QA, focused handover reviews/fixes, and Lead publication verification of exact tested SHA `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`. It uses committed artifacts and the append-only [decision log](../.audit/lendloop-decisions.tsv), not unsupported claims, as evidence.
 
-The locally executable quality gate passes. Full Phase 5 remains **BLOCKED** by unavailable live Clerk/provider/browser prerequisites. Hosted Convex-to-real-n8n, interactive account-backed Convex initialization, and production deployment remain **NOT RUN**. Public final-candidate publication remains pending.
+The locally executable quality gate and tested publication baseline pass. Full Phase 5 remains **BLOCKED** by unavailable live Clerk/provider/browser prerequisites. Hosted Convex-to-real-n8n and interactive account-backed Convex initialization remain **NOT RUN**; production remains **NOT DEPLOYED**. The newer documentation-only closeout head still requires a Lead post-push SHA check.
 
 ## Coordination model
 
@@ -36,7 +36,7 @@ PStack `swarm` was **not invoked or claimed**. It appears as an optional skill i
 | 3 — borrowing/UI | Developer → QA → Developer TDD fix → QA → PM | `218b8b1`, `1f13243`, `c455f96`, `e5b5c62`, `67a8d97`, `2ca3d55` | Executable borrowing/UI scope passed; live Clerk/browser rows stayed blocked |
 | 4 — automation backend/workflows | Developer → PM contract approval → n8n Builder → Reviewer/fixes → QA/fix/retest → PM | `8da56c4`, `2b6c90a`, `a987c47`, `82ec0d1`, `5a61e30`, `6f7ee16`, `ca36f85`, `f866742`, `785fd9e`, `c484296`, `bdee29d`, `ba55cfc`, `cbfb647`, `c582fd8`, `9d5764a`, `4966da9` | Both workflows imported/executed locally; signing, exact freshness, idempotency, retries, evidence secrecy, and cleanup passed; hosted integration remained not run |
 | 5 — final executable quality | Reviewer → Developer → PM → n8n Builder → PM → Reviewer → QA | `eb4e571`, `145710e`, `2c59577`, `50badef`, `7c2a83c`, `75089d2`, `bfad1cb`, `db25e20` | Two Reviewer findings and the PM-discovered n8n ordering mismatch closed; 35/35 tests and local quality passed; full gate remained browser-blocked |
-| 6 — controllable handover | PM, then Lead publication/verification pending | Baseline `db25e20`; commit containing this file | Production/process/final reports, README navigation, and PM checklist updates prepared without clearing external blockers |
+| 6 — controllable handover and publication | PM → Reviewer → n8n Builder/PM fixes → Reviewer → Developer/Reviewer governance fix → Lead → PM closeout | `e32a48f`, `dc97331`, `6543467`, `131c76b`, `97d8068`, `7819146`, `41efaa9`, `9bbc021`; commit containing this file | Documentation findings closed; exact SHA `9bbc021` published and anonymously clone-tested; PM closeout records evidence without clearing external blockers |
 
 Merge/open-gate commits are retained in Git history; the table emphasizes the evidence-producing units.
 
@@ -58,7 +58,7 @@ Earlier failures were not rewritten into passes.
 
 ## Verification evidence
 
-Final independent QA at `bfad1cb` and report commit `db25e20` recorded:
+Final independent QA at `bfad1cb` and report commit `db25e20` recorded the executable baseline; Lead publication verification later reproduced the complete credential-free path at `9bbc021`:
 
 | Area | Evidence |
 |---|---|
@@ -72,7 +72,7 @@ Final independent QA at `bfad1cb` and report commit `db25e20` recorded:
 | n8n | Static order, exact freshness, pinned version/digest, fresh import/publish, positive/negative/duplicate/retry/terminal execution passed |
 | Evidence safety | 68 retained/generated files scanned; active secret, encryption key, signature, and raw CLI matches were zero |
 | Cleanup | Containers, volumes, networks, listeners, env files, archives, and temporary evidence reached zero |
-| Publication | Public repository visible, but public `main` remained at `8ac5fc1`, not final candidate |
+| Publication | GitHub HTTP 200; public `origin/main` and anonymous HTTPS clone matched `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`; clone checks passed; this newer docs-only closeout head is not represented as tested |
 
 Detailed commands, caveats, hashes, and the manual browser plan are in [`docs/qa-test-report.md`](qa-test-report.md). Reviewer analysis is in [`docs/reviews/phase5-final-rereview.md`](reviews/phase5-final-rereview.md).
 
@@ -96,8 +96,8 @@ These omissions keep the take-home proportional. Production requirements are lis
 - **NOT RUN:** hosted Convex-to-real-n8n over reachable TLS.
 - **NOT RUN:** normal interactive account-backed Convex initialization.
 - **NOT DEPLOYED:** staging and production.
-- **PENDING:** publish the integrated final candidate to public `main`, then anonymously verify clone/default-branch SHA.
-- **PENDING:** final clone-to-run verification at the published commit.
+- **PASS AT TESTED SHA:** public visibility, default-branch identity, anonymous clone, and credential-free verification at `9bbc021edf0a715e4bcdcc95e6ff03ba0d03ddaa`.
+- **REQUIRED CLOSEOUT:** after pushing this newer documentation-only commit, the Lead must verify public `main` and a new anonymous clone resolve to the resulting closeout SHA; the `9bbc021` command run is not attributed to that future head.
 - **NOT AVAILABLE:** `no-mistakes`.
 - The take-home uses one shared bidirectional automation secret and has no replay store, dual-key rotation, production retention job, account erasure, monitoring integration, or backup/restore drill.
 
